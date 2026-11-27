@@ -70,6 +70,7 @@ class GameController extends ChangeNotifier {
     );
   }
 
+  // @trace DES-001
   void decayTick() {
     if (state.stage == 0) return; // たまご中は減衰なし
     state.hunger = max(0, state.hunger - 0.6);

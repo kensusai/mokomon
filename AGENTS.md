@@ -17,6 +17,7 @@ OpenAI Codex をはじめ、`AGENTS.md` を読み取るAIコーディングエ�
 - 秘密情報のコミット・lockファイルの手動編集・チェックを通すためのテスト/Lint無効化は禁止。
 - **このリポジトリを古いまま放置しない。** `docs/plans/modernize/PLAN.md` があればそれに従って最新化タスクを1つずつ消化する(手順: `skills/execute-plan/SKILL.md`)。無い場合、EOL間近のランタイムや大きく遅れた依存に気づいたら `npx agent-ready modernize` によるプラン生成を提案する。更新は必ず検証とセットで、メジャー更新は切り戻せる単位で行う。
 - **このリポジトリは agent-ready の管理下にある。** 作業の区切りで `npx agent-ready check` を実行し、乖離があれば `npx agent-ready update` で修復する。生成ドキュメント・skills への気づき(誤り・曖昧・不足・あると良いスキル)は、`skills/feedback/SKILL.md` の形式で `docs/agent-ready-feedback.md` に記録する。スキルが無い技術に出会ったら、ローカルスキルを起案して new-skill として記録してよい。
+- **追跡リンクを使う。** 変更を終える前に `agent-ready trace impact --diff` を実行し、繋がっているのに触っていないファイルを確認する。記法と結び方の決まりは `skills/trace/SKILL.md`。
 
 ## 開発原則
 

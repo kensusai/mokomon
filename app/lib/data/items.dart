@@ -11,6 +11,7 @@ class ShopItem {
   const ShopItem(this.key, this.emoji, this.name, this.cost, this.slot);
 }
 
+// @trace DES-006
 /// 順序はあいことば(ownedBits/equipIdx)の互換性に影響するため変更しないこと。
 const shopItems = <ShopItem>[
   ShopItem('ribbon', '🎀', 'リボン', 15, ItemSlot.head),

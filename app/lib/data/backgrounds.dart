@@ -22,6 +22,7 @@ class BgTheme {
   bool get free => cost == 0;
 }
 
+// @trace DES-008
 // 色は「ガラッと変わる」を優先(こどもFB): よぞらはほぼ真っ暗、ゆきはほぼ真っ白。
 // 最初の11種は無料(既存プレイヤーを購入なしで引き続き使えるようにする)。
 const bgThemes = <BgTheme>[

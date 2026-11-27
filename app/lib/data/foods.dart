@@ -23,6 +23,7 @@ class Food {
   );
 }
 
+// @trace DES-002
 const foods = <Food>[
   Food('apple', '🍎', 'りんご', 'ちょっと おなかが ふくれる', 3, 15, 2, 3),
   Food('onigiri', '🍙', 'おにぎり', 'ほどよく おなかに たまる', 4, 20, 3, 4),
