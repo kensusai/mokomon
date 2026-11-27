@@ -22,6 +22,7 @@ import 'trace_screen.dart';
 import 'whack_screen.dart';
 import 'word_build_screen.dart';
 
+// @trace DES-005
 /// あそぶ20種の一覧(表示順)。docs/game-design.md §5。
 /// ゲームを追加するときはここに1行足すだけでよい(選択モーダルの表示と
 /// 画面生成の両方がこの定義を使う。docs/review-findings.md #69)。

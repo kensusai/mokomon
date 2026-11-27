@@ -27,5 +27,6 @@
     "infra-construction",
     "monitoring-design"
   ],
-  "stacks": "auto"
+  "stacks": "auto",
+  "trace": true
 }

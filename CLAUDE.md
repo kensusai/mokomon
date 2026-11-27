@@ -141,6 +141,7 @@ cd app && flutter test
 - 要件が曖昧な場合は、黙って推測せず、置いた仮定を明示する。
 - **このリポジトリを古いまま放置しない。** 依存ライブラリ・言語/ランタイムのバージョン・古いパターンの最新化は、`docs/plans/modernize/PLAN.md` があればそれに従って `/plan-next` で1タスクずつ進める。無い場合、EOL間近のランタイムや大きく遅れた依存に気づいたら `npx agent-ready modernize` によるプラン生成を提案する。更新は必ず検証とセットで行い、破壊的変更を含むメジャー更新は1つずつ切り戻せる単位で行う。
 - **このリポジトリは agent-ready の管理下にある。** 作業の区切りで `npx agent-ready check` を実行し、乖離があれば `npx agent-ready update` で修復する。生成ドキュメント・skills への気づき(誤り・曖昧・不足・あると良いスキル)は、`skills/feedback/SKILL.md` の形式で `docs/agent-ready-feedback.md` に記録する。スキルが無い技術に出会ったら、ローカルスキルを起案して new-skill として記録してよい。
+- **追跡リンクを使う。** 変更を終える前に `agent-ready trace impact --diff` を実行し、繋がっているのに触っていないファイルを確認する。記法と結び方の決まりは `skills/trace/SKILL.md`。
 
 ## 禁止事項
 
