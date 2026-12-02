@@ -75,7 +75,7 @@ class _CodeDialogBodyState extends State<_CodeDialogBody> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFE3E6F0), width: 3),
+              border: Border.all(color: borderGray, width: 3),
               borderRadius: BorderRadius.circular(14),
             ),
             child: SelectableText(
@@ -99,7 +99,7 @@ class _CodeDialogBodyState extends State<_CodeDialogBody> {
           ),
         ],
         const SizedBox(height: 12),
-        const Divider(color: Color(0xFFE3E6F0), thickness: 3),
+        const Divider(color: borderGray, thickness: 3),
         const SizedBox(height: 12),
         TextField(
           controller: _input,
@@ -113,7 +113,7 @@ class _CodeDialogBodyState extends State<_CodeDialogBody> {
             contentPadding: const EdgeInsets.all(10),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFE3E6F0), width: 3),
+              borderSide: const BorderSide(color: borderGray, width: 3),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),

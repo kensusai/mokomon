@@ -9,7 +9,15 @@ import 'package:flutter/material.dart';
 const inkColor = Color(0xFF3A3F52); // --ink
 const ink2Color = Color(0xFF8A90A8); // --ink2
 const fieldGray = Color(0xFFEEF0F7);
-const goldColor = Color(0xFFFFD23E);
+
+/// 白カード・ボタンの影の色(--ink の 12%)。
+const shadowInk = Color(0x1F3A3F52);
+
+/// 入力欄・区切り線の枠の色。
+const borderGray = Color(0xFFE3E6F0);
+
+/// 「もっている/えらんだ/つかった」を示す薄い緑の地色。
+const ownedTint = Color(0xFFEAFAF1);
 
 /// 「選択中」を示すアクセント緑(選択枠・フォーカス枠・進捗ドット。#60)
 const accentGreen = Color(0xFF34C98E);
@@ -22,7 +30,7 @@ const blueGradient = [Color(0xFF6CC4FF), Color(0xFF3BA4EC)];
 
 /// 白カードの浮き影(CSS --shadow 相当)
 const cardShadow = BoxShadow(
-  color: Color(0x1F3A3F52),
+  color: shadowInk,
   blurRadius: 12,
   offset: Offset(0, 4),
 );
@@ -67,7 +75,7 @@ class CircleIconButton extends StatelessWidget {
       color: Colors.white,
       shape: const CircleBorder(),
       elevation: 3,
-      shadowColor: const Color(0x1F3A3F52),
+      shadowColor: shadowInk,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
@@ -324,11 +332,30 @@ class ChoiceCard extends StatelessWidget {
     color: Colors.white,
     borderRadius: BorderRadius.circular(radius),
     elevation: elevation,
-    shadowColor: const Color(0x1F3A3F52),
+    shadowColor: shadowInk,
     child: InkWell(
       borderRadius: BorderRadius.circular(radius),
       onTap: onTap,
       child: child,
+    ),
+  );
+}
+
+/// グリッドセルの中身を、セルに収まらない時だけ全体を縮めて収める。
+///
+/// グリッドのセル高さは「幅÷アスペクト比」で決まるが、中身(絵文字+文字)の
+/// 高さは幅に依存しない。そのため幅の狭い端末では中身がセルからはみ出す
+/// (docs/review-findings.md #80)。幅はセルの幅に固定したまま測るので、
+/// 中の `FittedBox` や折り返しは従来どおり働く。
+class ShrinkToFit extends StatelessWidget {
+  final Widget child;
+  const ShrinkToFit({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(width: box.maxWidth, child: child),
     ),
   );
 }

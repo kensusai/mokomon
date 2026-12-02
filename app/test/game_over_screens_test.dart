@@ -9,6 +9,7 @@ import 'package:mokomon/screens/count_screen.dart';
 import 'package:mokomon/screens/odd_one_screen.dart';
 import 'package:mokomon/screens/order_screen.dart';
 import 'package:mokomon/screens/puzzle_screen.dart';
+import 'package:mokomon/widgets/shape_painter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers.dart';
@@ -29,10 +30,12 @@ void main() {
         return find.byWidgetPredicate(
           (w) =>
               w is CustomPaint &&
-              w.painter.runtimeType.toString() == 'ShapePainter' &&
               w.size == const Size(64, 64) &&
-              (w.painter as dynamic).shape == wrong.shape &&
-              (w.painter as dynamic).color.toARGB32() == wrong.color,
+              switch (w.painter) {
+                ShapePainter(:final shape, :final color) =>
+                  shape == wrong.shape && color.toARGB32() == wrong.color,
+                _ => false,
+              },
         );
       }
 

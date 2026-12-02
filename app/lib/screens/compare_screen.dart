@@ -40,11 +40,7 @@ class _CompareScreenState extends State<CompareScreen>
       title: '⚖️ どっちが おおい?',
       topColor: const Color(0xFFEFF6E8),
       bottomColor: const Color(0xFFE6F0FF),
-      overlays: buildRoundGuessOverlays(
-        context,
-        emoji: '⚖️',
-        result: 'ぜんぶ せいかい! +${_game.reward} コイン!',
-      ),
+      overlays: buildRoundGuessOverlays(context, emoji: '⚖️'),
       children: [
         const SizedBox(height: 6),
         Text(

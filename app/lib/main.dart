@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'data/save_store.dart';
 import 'logic/game_controller.dart';
 import 'screens/home_screen.dart';
+import 'widgets/ui_kit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,7 +51,7 @@ class _MokomonAppState extends State<MokomonApp> with WidgetsBindingObserver {
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'MPLUSRounded1c',
-        colorSchemeSeed: const Color(0xFF34C98E),
+        colorSchemeSeed: accentGreen,
       ),
       home: HomeScreen(controller: widget.controller),
     );

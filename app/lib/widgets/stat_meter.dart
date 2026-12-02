@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ui_kit.dart';
+
 /// おなか/ごきげんメーター(CSS .meter 相当)。値の変化は0.5秒でアニメーション。
 class StatMeter extends StatelessWidget {
   final String icon;
@@ -29,7 +31,7 @@ class StatMeter extends StatelessWidget {
           child: Container(
             height: 18,
             decoration: BoxDecoration(
-              color: const Color(0xFFEEF0F7),
+              color: fieldGray,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Align(

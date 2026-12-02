@@ -61,17 +61,8 @@ void main() {
         () => FlutterMemoryAllocations.instance.removeListener(onEvent),
       );
 
-      // デコードは実asyncなので、既存規約どおり固定回数のポーリングで待つ
+      // デコードは実asyncなので helpers.dart の waitFor(tester, 条件ポーリング)で待つ
       // (docs/review-findings.md #44)。
-      Future<void> waitFor(bool Function() cond) async {
-        await tester.runAsync(() async {
-          for (var i = 0; i < 40 && !cond(); i++) {
-            await Future<void>.delayed(const Duration(milliseconds: 50));
-          }
-        });
-        await tester.pump();
-      }
-
       late final String pngA;
       late final String pngB;
       await tester.runAsync(() async {
@@ -86,13 +77,13 @@ void main() {
           ..stage = 1
           ..pattern = pngA,
       );
-      await waitFor(() => live.length == 1);
+      await waitFor(tester, () => live.length == 1);
       expect(live.length, 1, reason: 'pattern A is decoded and alive');
       final imageA = live.single;
 
       // おえかき保存 → 模様が差し替わり、古いデコード結果は不要になる。
       c.savePaint(pngB);
-      await waitFor(() => live.length == 1 && !live.contains(imageA));
+      await waitFor(tester, () => live.length == 1 && !live.contains(imageA));
       expect(
         live.length,
         1,
@@ -107,7 +98,7 @@ void main() {
 
       // 最後にもう一度表示してから画面を破棄 → dispose() が解放する。
       c.savePaint(pngA);
-      await waitFor(() => live.length == 1);
+      await waitFor(tester, () => live.length == 1);
       expect(live.length, 1);
       await drainTimers(tester);
       expect(

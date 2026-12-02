@@ -186,7 +186,7 @@ Widget _rosterRow(
   final snap = s.roster[r];
   return Material(
     key: key,
-    color: const Color(0xFFEAFAF1),
+    color: ownedTint,
     borderRadius: BorderRadius.circular(18),
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
@@ -427,7 +427,7 @@ class _BookCell extends StatelessWidget {
     }
     final nickname = liveState?.nickname ?? snapshot?.nickname;
     return Material(
-      color: owned ? const Color(0xFFEAFAF1) : const Color(0xFFF4F6FB),
+      color: owned ? ownedTint : const Color(0xFFF4F6FB),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -438,58 +438,62 @@ class _BookCell extends StatelessWidget {
             border: current ? Border.all(color: accentGreen, width: 3) : null,
           ),
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  SizedBox(width: 40, height: 40, child: mini),
-                  if (count >= 2)
-                    Positioned(
-                      right: -8,
-                      top: -2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accentGreen,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '×$count',
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+          alignment: Alignment.center,
+          // 「そだてちゅう」の行が増えるセルは、狭い端末で収まらない(#80)
+          child: ShrinkToFit(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    SizedBox(width: 40, height: 40, child: mini),
+                    if (count >= 2)
+                      Positioned(
+                        right: -8,
+                        top: -2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accentGreen,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '×$count',
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                known ? (nickname ?? sp.names[stage]) : '???',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: known ? inkColor : ink2Color,
+                  ],
                 ),
-              ),
-              if (current)
-                const Text(
-                  'そだてちゅう',
+                const SizedBox(height: 2),
+                Text(
+                  known ? (nickname ?? sp.names[stage]) : '???',
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    color: accentGreen,
+                    color: known ? inkColor : ink2Color,
                   ),
                 ),
-            ],
+                if (current)
+                  const Text(
+                    'そだてちゅう',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: accentGreen,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

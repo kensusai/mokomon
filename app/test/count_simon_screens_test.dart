@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokomon/audio/sound_synth.dart';
@@ -132,5 +133,30 @@ void main() {
 
     expect(find.textContaining('+3 コイン'), findsOneWidget);
     expect(c.state.coins, 13); // 10 + 3
+  });
+
+  testWidgets('simon: a quick second tap keeps its own pad lit (#102)', (
+    tester,
+  ) async {
+    final c = stage1Controller();
+    // 1つ目と2つ目が別のパッドになる seed を選ぶ
+    final game = [
+      for (var seed = 0; seed < 20; seed++) SimonGame(rng: Random(seed)),
+    ].firstWhere((g) => g.sequence[0] != g.sequence[1]);
+    await pumpScreen(tester, SimonScreen(controller: c, game: game));
+    await tester.pump(const Duration(milliseconds: 3200)); // お手本おわり
+
+    final a = game.sequence[0];
+    final b = game.sequence[1];
+    await tester.tap(find.byKey(ValueKey('simon-$a')));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.tap(find.byKey(ValueKey('simon-$b')));
+    // a の消灯タイマー(220ms)が過ぎた時点。b はまだ押して100ms
+    await tester.pump(const Duration(milliseconds: 100));
+    final pad = tester.widget<Material>(find.byKey(ValueKey('simon-$b')));
+    expect(pad.color, Colors.white, reason: '2つ目のパッドは光ったまま');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 }

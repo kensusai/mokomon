@@ -12,9 +12,27 @@ Widget _dot(double left, double top, double d, Color color) => Positioned(
   ),
 );
 
+/// 絵文字1つの飾り。位置は指定した辺からの距離。
+Widget _emoji(
+  String emoji,
+  double size, {
+  double? top,
+  double? bottom,
+  double? left,
+  double? right,
+}) => Positioned(
+  top: top,
+  bottom: bottom,
+  left: left,
+  right: right,
+  child: Text(emoji, style: TextStyle(fontSize: size)),
+);
+
 /// 背景テーマごとの飾り(雲・月・あわ・木など)。docs/game-design.md §13。
 ///
-/// [themeKey] は `bgThemes[...].key`。未知のキーは 'sora'(既定の空)として扱う。
+/// [themeKey] は `bgThemes[...].key`。テーマを追加したら必ず case を足すこと:
+/// 未知のキーはデバッグビルドで assert に落ち(test/bg_decor_test.dart が
+/// 全テーマを回す)、リリースビルドでは 'sora' の飾りで代用する。
 /// ホーム画面の `Stack` にそのまま spread する `Positioned` のリストを返す。
 List<Widget> bgDecor(String themeKey) {
   const deco = TextStyle(fontSize: 40);
@@ -405,7 +423,86 @@ List<Widget> bgDecor(String themeKey) {
         ])
           _dot(q.$1, q.$2, 5, const Color(0xAAFFFFFF)),
       ];
-    default: // sora
+    // ---- コインで買う追加テーマ(§13) ----
+    case 'fukaiumi':
+      return [
+        _emoji('🐋', 46, top: 40, right: 24),
+        _emoji('🐙', 28, bottom: 20, left: 16),
+        _emoji('🪼', 24, top: 110, left: 40),
+        _emoji('🐟', 18, top: 70, left: 130),
+        for (final b in const [
+          (60.0, 40.0, 10.0),
+          (250.0, 120.0, 14.0),
+          (320.0, 60.0, 8.0),
+        ])
+          _dot(b.$1, b.$2, b.$3, Colors.white.withValues(alpha: 0.3)),
+      ];
+    case 'janguru':
+      return [
+        _emoji('🌴', 44, bottom: 10, left: 4),
+        _emoji('🌴', 34, bottom: 14, right: 10),
+        _emoji('🐒', 28, top: 60, right: 40),
+        _emoji('🦜', 24, top: 36, left: 40),
+        _emoji('🌿', 22, top: 130, left: 110),
+      ];
+    case 'candy':
+      return [
+        _emoji('🍭', 44, top: 30, left: 26),
+        _emoji('🍬', 28, top: 70, right: 36),
+        _emoji('🧁', 30, bottom: 16, right: 20),
+        _emoji('🍩', 26, bottom: 20, left: 18),
+        _emoji('🍬', 18, top: 140, left: 120),
+      ];
+    case 'oshiro':
+      return [
+        _emoji('🏰', 52, top: 30, right: 22),
+        const Positioned(top: 50, left: 28, child: Cloud(width: 60)),
+        _emoji('✨', 20, top: 110, left: 110),
+        _emoji('🕊️', 18, top: 150, right: 110),
+      ];
+    case 'aurora':
+      return [
+        _emoji('🏔️', 44, bottom: 10, left: 8),
+        _emoji('🏔️', 34, bottom: 12, right: 14),
+        _emoji('❄️', 20, top: 120, right: 60),
+        _emoji('✨', 20, top: 40, left: 50),
+        _emoji('✨', 14, top: 80, right: 120),
+        for (final q in const [(110.0, 30.0), (240.0, 60.0), (330.0, 30.0)])
+          _dot(q.$1, q.$2, 3, Colors.white70),
+      ];
+    case 'onsen':
+      return [
+        _emoji('♨️', 44, top: 30, right: 30),
+        _emoji('🐒', 26, bottom: 18, left: 16),
+        _emoji('🪷', 24, bottom: 20, right: 30),
+        _emoji('🍶', 20, top: 120, left: 50),
+        for (final b in const [
+          (70.0, 50.0, 16.0),
+          (150.0, 90.0, 12.0),
+          (260.0, 130.0, 14.0),
+        ])
+          _dot(b.$1, b.$2, b.$3, Colors.white.withValues(alpha: 0.7)),
+      ];
+    case 'yoichi':
+      return [
+        _emoji('🏮', 40, top: 24, left: 24),
+        _emoji('🏮', 32, top: 40, right: 30),
+        _emoji('🎐', 24, top: 110, left: 110),
+        _emoji('🎆', 28, top: 130, right: 70),
+        _emoji('🍡', 22, bottom: 18, left: 20),
+      ];
+    case 'hanabatake':
+      return [
+        _emoji('🌷', 34, bottom: 10, left: 8),
+        _emoji('🌻', 36, bottom: 10, right: 12),
+        _emoji('🌼', 26, bottom: 14, left: 60),
+        _emoji('🦋', 22, top: 70, right: 60),
+        _emoji('🦋', 16, top: 120, left: 60),
+        const Positioned(top: 30, left: 40, child: Cloud(width: 56)),
+      ];
+    default:
+      // 追加漏れは既存の widget test で落ちるようにする(#79)
+      assert(themeKey == 'sora', 'no decor for background theme "$themeKey"');
       return const [
         Positioned(top: 40, left: 30, child: Cloud(width: 70)),
         Positioned(top: 90, right: 36, child: Cloud(width: 56)),

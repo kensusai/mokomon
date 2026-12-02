@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mokomon/logic/trace_game.dart';
 import 'package:mokomon/screens/trace_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,4 +50,19 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     await tester.pump(const Duration(seconds: 1)); // 保留タイマー・遷移を固定時間で流す
   });
+
+  test(
+    'each stroke is its own contour, never joined to the last one (#99)',
+    () {
+      // 指を離して描き直した2画。1本の Path に lineTo で繋ぐと、1画目の終点
+      // から2画目の始点へ余計な直線が引かれる。
+      final path = traceStrokesPath(const [
+        [Offset(10, 10), Offset(60, 10)],
+        [Offset(200, 200), Offset(250, 200)],
+      ]);
+      final contours = path.computeMetrics().toList();
+      expect(contours, hasLength(2));
+      expect(contours.fold(0.0, (a, m) => a + m.length), closeTo(100, 0.01));
+    },
+  );
 }

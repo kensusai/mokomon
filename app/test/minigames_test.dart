@@ -142,7 +142,7 @@ void main() {
 
       // 不一致ペアを探す
       final remaining = [
-        for (var i = 0; i < 12; i++)
+        for (var i = 0; i < g.cards.length; i++)
           if (!g.matched.contains(i)) i,
       ];
       final a = remaining[0];

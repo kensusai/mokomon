@@ -1,0 +1,152 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mokomon/data/species.dart';
+import 'package:mokomon/models/game_state.dart';
+import 'package:mokomon/widgets/game_overlays.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers.dart';
+
+/// 狭い端末でのレイアウト崩れの回帰テスト(docs/review-findings.md #80, #97)。
+///
+/// 既定のテスト用フォントは行高が実物より低く、はみ出しを見逃す。アプリの
+/// フォント(M PLUS Rounded 1c)を読み込み、実物に近い行高で確かめる。
+/// 絵文字フォントは環境依存なので読み込まない(絵文字は実機より低く出る)。
+Future<void> loadAppFont() async {
+  final loader = FontLoader('MPLUSRounded1c');
+  for (final weight in ['Bold', 'ExtraBold']) {
+    final bytes = File(
+      'assets/fonts/MPLUSRounded1c-$weight.ttf',
+    ).readAsBytesSync();
+    loader.addFont(Future.value(ByteData.sublistView(bytes)));
+  }
+  await loader.load();
+}
+
+/// 画面を [width]x[height] の論理サイズにする(テスト後に戻す)。
+void useScreen(WidgetTester tester, double width, double height) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, height);
+  addTearDown(tester.view.reset);
+}
+
+const narrowScreens = [Size(320, 568), Size(360, 640), Size(393, 852)];
+
+void main() {
+  setUpAll(loadAppFont);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final size in narrowScreens) {
+    final label = '${size.width.toInt()}x${size.height.toInt()}';
+
+    testWidgets('shop tabs fit without overflow at $label (#80)', (
+      tester,
+    ) async {
+      useScreen(tester, size.width, size.height);
+      await bootApp(tester, state: GameState()..stage = 1);
+      await tester.tap(find.text('おみせ'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull, reason: 'あたま');
+      for (final tab in ['🕶️ かお', '🖼️ はいけい']) {
+        await tester.tap(find.text(tab));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull, reason: tab);
+      }
+      await drainTimers(tester);
+    });
+
+    testWidgets('book and game chooser fit without overflow at $label (#80)', (
+      tester,
+    ) async {
+      useScreen(tester, size.width, size.height);
+      await bootApp(
+        tester,
+        state: GameState()
+          ..stage = 1
+          ..collection = List.filled(speciesList.length, true),
+      );
+      await tester.tap(find.text('📖'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull, reason: 'ずかん');
+      await tester.tap(find.text('とじる'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.tap(find.text('あそぶ'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull, reason: 'あそぶ');
+      await drainTimers(tester);
+    });
+  }
+
+  testWidgets('a wrapped result line stays centred with side margins (#97)', (
+    tester,
+  ) async {
+    useScreen(tester, 320, 568);
+    await pumpScreen(
+      tester,
+      const Scaffold(
+        body: GameEndOverlay.reward(reward: 0, emoji: '🎵', zeroEmoji: '🙈'),
+      ),
+    );
+    final result = find.text('ざんねん! また ちょうせんしてね');
+    expect(tester.widget<Text>(result).textAlign, TextAlign.center);
+    final rect = tester.getRect(result);
+    expect(rect.left, greaterThanOrEqualTo(16));
+    expect(rect.right, lessThanOrEqualTo(320 - 16));
+  });
+
+  testWidgets('the evolution line is never clipped on a narrow screen (#97)', (
+    tester,
+  ) async {
+    useScreen(tester, 320, 568);
+    // 進化後の名前がいちばん長い(種族, 段階)で確かめる
+    var species = 0;
+    var newStage = 2;
+    for (var i = 0; i < speciesList.length; i++) {
+      for (final st in [2, 3]) {
+        if (speciesList[i].names[st].length >
+            speciesList[species].names[newStage].length) {
+          species = i;
+          newStage = st;
+        }
+      }
+    }
+    final c = await bootApp(
+      tester,
+      state: GameState()
+        ..stage = newStage - 1
+        ..xp = evolveXp[newStage - 1].toDouble()
+        ..species = species,
+    );
+    await tester.pump(const Duration(milliseconds: 1300)); // カットシーン開始
+    await tester.pump(const Duration(seconds: 3)); // リビール
+    final line = find.textContaining('に しんかした!!');
+    expect(line, findsOneWidget);
+    // 高さ36の枠に入っているので、2行に折り返すと下の行が切れて見えない
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: line, matching: find.byType(RichText)),
+    );
+    expect(
+      paragraph.getMinIntrinsicHeight(paragraph.size.width),
+      lessThanOrEqualTo(36),
+      reason: 'いまの幅で必要な高さが枠に収まる(=1行)',
+    );
+    final rect = tester.getRect(line);
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(320));
+    expect(c.state.stage, newStage);
+    await tester.tap(find.text('すごい!!'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 15));
+    await drainTimers(tester);
+  });
+}

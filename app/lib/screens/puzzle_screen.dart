@@ -92,11 +92,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       topColor: const Color(0xFFF3EDFF),
       bottomColor: const Color(0xFFE8F9EF),
       trailingWidth: 40,
-      overlays: buildRoundGuessOverlays(
-        context,
-        emoji: '🏆',
-        result: 'ぜんぶ せいかい! +${_game.reward} コイン!',
-      ),
+      overlays: buildRoundGuessOverlays(context, emoji: '🏆'),
       children: [
         Expanded(
           child: Column(
@@ -120,11 +116,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       color: Colors.white,
       borderRadius: BorderRadius.circular(24),
       boxShadow: const [
-        BoxShadow(
-          color: Color(0x1F3A3F52),
-          blurRadius: 24,
-          offset: Offset(0, 10),
-        ),
+        BoxShadow(color: shadowInk, blurRadius: 24, offset: Offset(0, 10)),
       ],
     ),
     child: Column(

@@ -82,13 +82,16 @@ class CreatureViewState extends State<CreatureView>
   /// 進化予兆 or 金のたまごで金色グロー(数値は出さない)。
   bool get _glowing =>
       widget.state.nearEvolve ||
-      (widget.state.species == 3 && widget.state.stage == 0);
+      (widget.state.species == secretSpeciesIndex && widget.state.stage == 0);
 
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
     final painter = s.stage == 0
-        ? EggPainter(cracks: min(s.eggTaps, 2), golden: s.species == 3)
+        ? EggPainter(
+            cracks: min(s.eggTaps, 2),
+            golden: s.species == secretSpeciesIndex,
+          )
         : CreaturePainter(
                 speciesIndex: s.species,
                 stage: s.stage,

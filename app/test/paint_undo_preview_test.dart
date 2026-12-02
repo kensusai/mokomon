@@ -10,6 +10,9 @@ import 'package:mokomon/screens/paint_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// おえかきのライブプレビューと「もどす」(docs/game-design.md §6)。
+
+import 'helpers.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -73,11 +76,8 @@ void main() {
     final c = await boot(tester);
     await tester.tap(find.text('ぬりつぶし'));
     await tester.pump();
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const ValueKey('paint-canvas')));
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('paint-canvas')));
+    await waitFor(tester, () => paintUndoEnabled(tester));
 
     await tester.tap(find.byKey(const ValueKey('paint-undo')));
     await tester.pump();
@@ -102,7 +102,7 @@ void main() {
     await boot(tester);
     await tester.tap(find.byKey(const ValueKey('paint-undo')));
     await tester.pump();
-    // 落ちなければOK(ボタンは無効表示)
-    expect(find.byKey(const ValueKey('paint-undo')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(paintUndoEnabled(tester), isFalse, reason: 'ボタンは無効表示のまま');
   });
 }

@@ -138,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     c.addListener(_onStateChanged);
+    _lastSparkle = s.kingSparkle;
     _syncPattern();
     // 進化予兆のキラキラ(数値は出さない)。プロトタイプは2.2秒間隔。
     _sparkleTimer = Timer.periodic(
@@ -152,12 +153,19 @@ class _HomeScreenState extends State<HomeScreen>
     _scheduleIdleChatter();
   }
 
-  /// 放置中のひとりごと(20〜32秒ごと)。単調さ対策(こどもFB)。
+  /// ホームが最前面か(ミニゲーム・おみせ・ダイアログ等が上に無い)。
+  /// 見えていない間に演出や音を出さないための共通ガード(#51, #82, #101)。
+  bool get _isFront => mounted && ModalRoute.of(context)?.isCurrent == true;
+
+  /// 放置中のひとりごと(最後の操作から20〜32秒ごと)。単調さ対策(こどもFB)。
+  /// ホームへのタッチのたびに呼び直して「放置」を数え直す(#101)。
   void _scheduleIdleChatter() {
     _idleTimer?.cancel();
     _idleTimer = Timer(Duration(milliseconds: 20000 + _rng.nextInt(12000)), () {
       if (!mounted) return;
-      if (s.stage == 0) {
+      if (!_isFront) {
+        // 別画面の最中は鳴かない(リズムタッチ中に鳴き声が混ざる等)
+      } else if (s.stage == 0) {
         // たまごがときどき ゆれる
         _creatureKey.currentState?.play(CreatureAnim.wiggle);
         _hint('たまごが ゆれた…!?');
@@ -180,23 +188,45 @@ class _HomeScreenState extends State<HomeScreen>
     super.dispose();
   }
 
+  /// 前回見たきらきらゲージ。initState で起動時の値に合わせる(0 のままだと、
+  /// 50%超で起動した最初の状態変化を「またいだ」と誤判定する。#83)。
   double _lastSparkle = 0;
 
+  /// まだ見せていない、きらきら進捗のセリフ。
+  String? _pendingSparkleLine;
+
   /// きらきらゲージの途中経過を吹き出しで知らせる(進捗の手ごたえ)。
+  ///
+  /// ここは状態変化の通知の中で、直後に呼び出し元がなでなで等のセリフを
+  /// 出す。すぐ [_hint] すると同じフレームで上書きされて一度も見えない
+  /// ので、いったん保留して次のセリフの代わりに出す(#83。メーターを
+  /// 廃止したいま、これが唯一の進捗表示)。
   void _sparkleProgressHint() {
     final v = s.kingSparkle;
     if (s.stage == kingStage) {
-      if (_lastSparkle < 50 && v >= 50) _hint('きらきらが たまってきた…!');
-      if (_lastSparkle < 85 && v >= 85) _hint('もうすこしで なにか おこりそう…!');
+      if (_lastSparkle < 50 && v >= 50) {
+        _pendingSparkleLine = 'きらきらが たまってきた…!';
+      }
+      if (_lastSparkle < 85 && v >= 85) {
+        _pendingSparkleLine = 'もうすこしで なにか おこりそう…!';
+      }
+      // 後続のセリフが無い経路(ごはん等)でも出るように、自分でも出しにいく
+      if (_pendingSparkleLine != null) later(Duration.zero, _flushSparkleLine);
     }
     _lastSparkle = v;
+  }
+
+  void _flushSparkleLine() {
+    final line = _pendingSparkleLine;
+    // 別画面の最中は持ち越し、ホームに戻って最初のセリフの代わりに出す
+    if (line != null && _isFront) _hint(line);
   }
 
   /// おみやげが発生していたら受け取ってお祝いする(docs §14)。
   /// ミニゲーム等がホームの上に積まれている間は消費せず、復帰後に受け取る
   /// (見えない画面の上にダイアログが被るのを防ぐ。docs/review-findings.md #51)。
   void _maybeShowGift() {
-    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (!_isFront) return;
     final gift = c.takePendingGift();
     if (gift == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -284,8 +314,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _hint(String msg) {
     if (!mounted) return;
+    // 保留中のきらきら進捗があれば、それを優先して見せる(#83)
+    final line = _pendingSparkleLine ?? msg;
+    _pendingSparkleLine = null;
     setState(() {
-      _hintMsg = msg;
+      _hintMsg = line;
       _hintVisible = true;
       _hintSeq++;
       _hintAlign = _speechAlign();
@@ -384,7 +417,7 @@ class _HomeScreenState extends State<HomeScreen>
       _hint('おなか いっぱい みたい!');
       return;
     }
-    showFoodModal(context, c, onFed: _onFed);
+    showFoodModal(context, c, onFed: _onFed).then((_) => _checkEvolve());
   }
 
   Future<void> _onPlayPressed() async {
@@ -463,6 +496,7 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     final name = await showRenameDialog(context, current: s.nickname);
+    _checkEvolve(); // ダイアログ中に保留された進化(#82)
     if (name == null || !mounted) return;
     c.rename(name);
     _creatureKey.currentState?.flashMood(CreatureMood.happy);
@@ -472,6 +506,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _onBookPressed() async {
     final result = await showBookModal(context, c);
+    _checkEvolve(); // ずかん表示中に保留された進化(#82)
     if (result == null || !mounted) return;
     switch (result) {
       case BookNewEgg(species: final sp):
@@ -528,14 +563,20 @@ class _HomeScreenState extends State<HomeScreen>
     later(const Duration(milliseconds: 900), _checkEvolve);
   }
 
+  /// しきい値を超えていたら進化カットシーンを出す。
+  ///
+  /// 遅延タイマーからも呼ばれるので、ホームが最前面のときだけ始める
+  /// (開いたばかりのおみせやミニゲームの上に被せない。#82)。そのとき
+  /// 保留になった進化は、各モーダル・画面から戻った時の再チェックで拾う。
   Future<void> _checkEvolve() async {
-    if (_evoBusy || !mounted) return;
+    if (_evoBusy || !_isFront) return;
     final next = s.evolveCheck();
     if (next == null) return;
     _evoBusy = true;
     await showEvolution(context, c, next);
     _evoBusy = false;
-    if (next == kingStage && mounted) {
+    // 予告した段階ではなく、実際にキングになったかで判定する(#95)
+    if (s.stage == kingStage && next == kingStage && mounted) {
       showToast(context, 'ずかんに とうろくされたよ! 📖から あたらしい たまごを むかえられるよ!');
     }
   }
@@ -564,27 +605,36 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final bg = bgThemes[s.effectiveBg];
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [bg.top, bg.bottom],
-          ),
-        ),
-        child: SafeArea(
-          child: ListenableBuilder(
-            listenable: c,
-            builder: (context, _) => Column(
-              children: [
-                _topBar(),
-                Expanded(child: _stage()),
-                _bottomCard(),
-              ],
-            ),
-          ),
+      // どこをさわっても「放置」を数え直す(#101)
+      body: Listener(
+        onPointerDown: (_) => _scheduleIdleChatter(),
+        // 空のグラデーションも状態(背景テーマ)に依存するので builder の中に
+        // 置く。外に出すと、おみせで背景を変えても飾りだけ先に変わる(#100)。
+        child: ListenableBuilder(
+          listenable: c,
+          builder: (context, _) {
+            final bg = bgThemes[s.effectiveBg];
+            return Container(
+              key: const ValueKey('home-sky'),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [bg.top, bg.bottom],
+                ),
+              ),
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    _topBar(),
+                    Expanded(child: _stage()),
+                    _bottomCard(),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -766,7 +816,8 @@ class _HomeScreenState extends State<HomeScreen>
                   sub: 'きせかえ',
                   colors: blueGradient,
                   dense: compact,
-                  onTap: () => showShopModal(context, c),
+                  onTap: () =>
+                      showShopModal(context, c).then((_) => _checkEvolve()),
                 ),
               ),
             ],
