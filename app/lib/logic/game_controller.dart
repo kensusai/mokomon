@@ -102,7 +102,8 @@ class GameController extends ChangeNotifier {
   }
 
   /// いきものタップの一次判定。たまごなら孵化進行、
-  /// 下部30%タップ or 6% で💨、それ以外はなでなで(docs/game-design.md §3, §9)。
+  /// 下部30%へのタップは25%、それ以外は6%の確率で💨、
+  /// 外れたらなでなで(docs/game-design.md §3, §9)。
   CreatureTapOutcome tapCreature({required bool lowerBody}) {
     if (state.stage == 0) {
       return tapEgg() == EggTapOutcome.hatched

@@ -5,7 +5,7 @@ class Species {
   final String key;
   final Color color;
 
-  /// [たまご, ベビー, 中間, キング] — 表示名(絵文字なし)
+  /// 段階ごとの表示名(絵文字なし)。index は stage(0=たまご … 4=キング)。
   final List<String> names;
 
   /// 名前ピルに付ける絵文字。プロトタイプの SPECIES[].names に対応。

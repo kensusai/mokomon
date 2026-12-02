@@ -8,7 +8,7 @@ import 'creature_painter.dart' show shade;
 /// 種族ごとの体形定義(こどもFB「イラストが全部似ている」)。
 ///
 /// stage2 以降の体は種族ごとに別シルエットを持ち、進化パラメータ
-/// t(stage2=0 / stage3=0.5 / キング=1)で輪郭そのものが育つ。
+/// t(stage2=0 / stage3=0.7 / キング=1)で輪郭そのものが育つ。
 /// 顔は creature_faces.dart が (85..215, 115..210) 付近に描くため、
 /// どの体形もこの領域を輪郭内に含めること。
 class BodySpec {
