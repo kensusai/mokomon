@@ -2,7 +2,7 @@
 
 ## ロードマップ
 
-1. **Flutter移植** — `docs/game-design.md` を正として全機能を移植(推定: 週末開発で1〜2か月)
+1. **Flutter移植** — 完了。`docs/game-design.md` を正として全機能を移植済み(実装の詳細は `docs/frontend.md` / `docs/tech-stack.md`)
 2. **クローズドテスト** — TestFlight (iOS) / Internal testing (Google Play) で家族・友人配布
 3. **ストア申請** — 子ども向けカテゴリ要件を満たして審査へ
 4. **リリース後** — 計測を見ながらコンテンツ追加(種族・ミニゲーム・きせかえ)
@@ -41,7 +41,7 @@
 - ミニゲーム: ゲームループは `Ticker`。物理は自前(プロトタイプ準拠)。凝るなら Flame 導入
 - お絵かき: `CustomPaint` + `Path` クリップ、レイヤーは `ui.Image` に焼き込み
 - 保存: `shared_preferences`(あいことば機能もそのまま移植 → 機種変更対応)
-- 音: `audioplayers` で短いwavを再生(WebAudio合成音はwav化して assets に)
+- 音: `audioplayers` で再生。音源は実行時にWAV合成するのでアセットは持たない(`app/lib/audio/`、理由は `docs/tech-stack.md`)
 - 画面固定: 縦向きロック、`SafeArea` 対応
 
 ## 申請チェックリスト

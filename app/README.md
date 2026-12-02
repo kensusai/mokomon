@@ -1,41 +1,15 @@
 # もこもん Flutter版
 
-## セットアップ
+Flutter アプリ本体。プラットフォームファイル(android / ios / macos / web)はコミット済みなので `flutter create` は不要。
 
-1. Flutter SDK をインストール: https://docs.flutter.dev/get-started/install
-2. このディレクトリでプラットフォームファイルを生成:
-   ```bash
-   flutter create --org com.yourname --project-name mokomon .
-   flutter pub get
-   flutter run
-   ```
-   (`lib/` と `pubspec.yaml` は既存のものが使われます)
-
-## 移植の進め方
-
-`docs/game-design.md` が仕様の正。プロトタイプ(`prototype/mokomon.html`)を横に置いて画面ごとに移植する。
-
-推奨順:
-1. `GameState`(済・骨組み)+ ホーム画面のメーター/ボタン
-2. クリーチャー描画(`CreaturePainter`) — SVGパス移植済みの体+顔
-3. なでなで/ごはん/減衰/進化判定
-4. 進化カットシーン
-5. ミニゲーム3種
-6. お絵かき / きせかえ / ずかん / あいことば
-
-## 構成
-
+```bash
+flutter pub get
+flutter run        # -d macos / -d chrome / -d iphone(シミュレータ) / 実機
+flutter analyze && flutter test
 ```
-lib/
-├── main.dart               # エントリ・テーマ
-├── data/
-│   ├── species.dart         # 種族7種の定義
-│   ├── foods.dart           # ごはん3種
-│   └── items.dart           # きせかえ6種
-├── models/
-│   └── game_state.dart      # 状態・永続化・進化判定・あいことば
-├── screens/
-│   └── home_screen.dart     # ホーム画面(骨組み)
-└── widgets/
-    └── creature_painter.dart # キャラのCustomPainter(体パス移植済み)
-```
+
+- 仕様の正: [`../docs/game-design.md`](../docs/game-design.md)
+- 層構成・共通部品・実装ルール: [`../docs/frontend.md`](../docs/frontend.md)
+- CI・配布・iOS の動作確認: [`../docs/ci.md`](../docs/ci.md)
+
+ディレクトリ構成や種族・ゲームの数はここには書かない(コードと `docs/` を正とし、二重管理で古くなるのを避ける)。
