@@ -10,6 +10,8 @@ mokomon/
 ├── docs/
 │   ├── game-design.md    # ゲーム設計書(パラメータ・全仕様。移植はこれを正とする)
 │   ├── frontend.md       # Flutter実装ルール(構成・state方針・共通コンポーネント)
+│   ├── tech-stack.md     # 技術選定の理由
+│   ├── ci.md             # CI・配布(Pages / APK)・iOS の動作確認
 │   └── store-release.md  # ストア公開ガイド(子ども向け規約・チェックリスト)
 └── app/              # Flutter アプリ(プロトタイプ全機能を移植済み)
 ```

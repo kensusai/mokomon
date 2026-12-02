@@ -130,5 +130,5 @@ jobs:
           gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create apk-latest --repo "$GITHUB_REPOSITORY" \
               --prerelease --title "動作確認用APK(最新main)" \
-              --notes "main への push ごとに自動更新される実機動作確認用ビルドです(デバッグ鍵署名)。"
+              --notes "main への push ごとに自動更新される実機動作確認用ビルドです(CI用の固定鍵で署名。ストア配布用ではありません)。"
           gh release upload apk-latest app-release.apk --clobber --repo "$GITHUB_REPOSITORY"

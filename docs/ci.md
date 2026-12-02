@@ -14,10 +14,11 @@
 | build-web | `flutter build web --base-href /mokomon/`(リリースビルド検証)+ Pages 用成果物の保存 | check |
 | deploy-web | main への push 時のみ。build-web の成果物を GitHub Pages へ公開 | build-web |
 | build-android | `flutter build apk --release` + APKを成果物 `mokomon-apk` として保存(保持14日) | check |
+| release-apk | main への push 時のみ。build-android の APK をローリングリリース `apk-latest` に添付 | build-android |
 
 - **トリガー**: `main` への push、およびすべての pull request
 - コマンドはローカルと完全に同一(`cd app && flutter analyze && flutter test` 等)。CI専用のスクリプトや隠しロジックは置かない
-- ビルド2ジョブは check 成功後に並列実行(テスト失敗時のビルド時間を節約)
+- ビルド2ジョブ(build-web / build-android)は check 成功後に並列実行(テスト失敗時のビルド時間を節約)。公開2ジョブ(deploy-web / release-apk)は PR では走らない
 
 ## 実行環境
 
@@ -34,7 +35,7 @@
 ## シークレット管理
 
 - 使用中のシークレット: `ANDROID_KEYSTORE_BASE64`(CI用署名鍵のbase64)/ `ANDROID_KEYSTORE_PASSWORD`。ワークフローでは環境変数経由でのみ参照し、ログに出力しない
-- `GITHUB_TOKEN` は `permissions: contents: read` に最小化済み(release-apk ジョブのみ `contents: write`)
+- `GITHUB_TOKEN` は `permissions: contents: read` に最小化済み。昇格はジョブ単位で2箇所だけ: release-apk の `contents: write`(リリース更新)と deploy-web の `pages: write` / `id-token: write`(Pages デプロイ)
 - 追加する場合は GitHub Secrets のみに置く。ワークフローファイル・ログへの平文出力は禁止(`add-mask` を利用)。フォークからの PR には secrets が渡らない GitHub の既定動作を維持する(`pull_request_target` を使わない)
 - 将来のストア署名鍵は GitHub Secrets + 環境(environment)保護で扱い、リポジトリには置かない
 
@@ -47,7 +48,7 @@
 
 GitHub にリポジトリを作成したら、`main` に以下を設定する:
 
-- Required status checks: `format / analyze / test`、`build (web)`、`build (android debug)`
+- Required status checks: `format / analyze / test`、`build (web)`、`build (android apk)`(ワークフローのジョブ `name:` と一字一句同じにすること。違う名前を必須にすると、報告されないチェックを待って PR が止まる)
 - Require a pull request before merging(直 push 禁止)
 
 ## 実機での動作確認(Android)
@@ -80,7 +81,7 @@ GitHub にリポジトリを作成したら、`main` に以下を設定する:
 
 - CI で未署名 `.ipa` を作ることは可能だが、**署名なしでは iPhone にインストールできない**
 - 実機配布は Apple Developer Program(有料)+ TestFlight が現実的。導入時に macOS ランナー(分単価10倍)+ 証明書の Secrets 管理(fastlane match 等)を追加する
-- それまでの iOS 動作確認は、ローカル Mac の Xcode から実機に直接 `flutter run` する(無料Apple IDで7日間有効の署名が可能。要 Xcode 15+)
+- それまでの iOS 動作確認は、ローカル Mac の Xcode から実機に直接 `flutter run` する(無料Apple IDで7日間有効の署名が可能。必要な Xcode は下記と同じ 16.2 以上)
 
 ### ローカルでの iOS 動作確認(2026-10-26 にシミュレータで起動確認済み)
 
@@ -98,7 +99,8 @@ cd app && flutter doctor    # CocoaPods の警告が消えていること
 
 ## デプロイトリガー
 
-- 現時点で CD なし。将来は `v*` タグでストア向けビルド(署名付き)を行うジョブを追加する想定(`docs/store-release.md` 参照)
+- 動作確認用の配布は main への push ごとに自動で行う: Web 版を GitHub Pages へ(deploy-web)、APK をローリングリリース `apk-latest` へ(release-apk)。どちらも上の各節を参照
+- ストア向けの CD はまだ無い。将来は `v*` タグでストア向けビルド(署名付き)を行うジョブを追加する想定(`docs/store-release.md` 参照)
 
 ## 失敗時の運用
 

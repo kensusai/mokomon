@@ -6,8 +6,9 @@ import 'dart:math';
 
 import '../data/species.dart';
 
-/// 正誤のあるゲーム(パズル/ちがうのどっち/じゅんばん/かぞえて/
-/// どっちがおおい/けいさん/いろタッチ)共通:
+/// 正誤のあるゲーム([MistakeTracker] を使う全ゲーム: パズル/ちがうの
+/// どっち/じゅんばん/かぞえて/どっちがおおい/けいさん/いろタッチ/
+/// もじさがし/ペアもじ/ことばづくり)共通:
 /// これだけ間違えるとゲームオーバー(報酬なし)。コインを払えば続けられる。
 const minigameMaxMistakes = 3;
 
@@ -1195,7 +1196,7 @@ class RhythmGame {
   static int intervalMsAt(int i) => 600 - (180 * i) ~/ (rhythmBeats - 1);
 
   /// 光ってから [msSinceLit] ms 後に [pad] をタッチ。
-  /// 正しいパッドなら得点(±150msは perfect)。1ビートにつき1回だけ。
+  /// 正しいパッドなら得点(光ってから150ms以内は perfect)。1ビートにつき1回だけ。
   RhythmTap tap(int pad, int msSinceLit) {
     if (finished || _consumed) return RhythmTap.ignored;
     if (pad != pads[beat]) return RhythmTap.wrongPad;
