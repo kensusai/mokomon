@@ -1,6 +1,6 @@
 # コードレビュー指摘一覧
 
-最終レビュー: 2026-08-01 / 対象: app/lib 配下 全体(models/logic/data/screens/widgets/audio)+ pubspec / analysis_options / テストカバレッジ
+最終レビュー: 2026-12-01 / 対象: app/lib 配下 全体 + app/test + docs/ + pubspec / CI ワークフロー(#74 以降が 2026-12-01 の全面再レビュー分。それ以前は 2026-08-01 までのラウンド)
 
 自動チェックは事前にクリーン(`dart format --set-exit-if-changed .` 差分なし、`flutter analyze` 指摘なし、`flutter test` 184件全パス)。以下は手動の2パスレビュー(正しさ→品質)で見つけ、実際のコードを読んで裏取りした指摘のみ。
 
@@ -653,3 +653,429 @@
 - 根拠: hard_game_screens_test.dart を実読(reverse は +4、stop は +20 で終了)。ゼロ報酬分岐は count_simon_screens_test の forward simon のみ。
 - 提案: reverse で初手ミス(reward 0)、stop で5回はずして終える各1ケースを追加し、励ましボタンのラベルを固定する。
 - ステータス: 対応済み(さかさまタッチ初手ミスと ぴったりストップ全はずれの2ケースを追加し、ざんねん文言と励ましボタン・コイン不変を固定)
+
+## 73. 「報酬ゼロなら ざんねん」の終了オーバーレイが4画面でコピペ、`onDone` の pop も全11箇所で同一
+- 重大度: 低
+- 種別: リファクタ
+- 場所: app/lib/screens/simon_screen.dart:129, pika_screen.dart:108, stop_screen.dart:106, rhythm_screen.dart:103(+ `GameEndOverlay` の全呼び出し11箇所)
+- 問題: リズムタッチ追加で、絵文字以外一字一句同じ「報酬>0 なら『+N コイン げっと!/やったー!』、0 なら『ざんねん! また ちょうせんしてね/つぎは がんばる!』」の分岐が4画面に達した(三度目の法則超え)。また `onDone: () => Navigator.of(context).pop()` は全11箇所で同一で、引数である意味が無い。
+- 根拠: `grep -n -A8 'GameEndOverlay(' app/lib/screens/*.dart` で4画面の同型分岐と11箇所の同一 `onDone` を確認(2026-12-01)。
+- 提案: `GameEndOverlay.reward(reward:, emoji:, zeroEmoji:)` を追加して4画面を置換し、`onDone` 引数を廃止してオーバーレイ自身が pop する。
+- ステータス: 対応済み(提案どおり実装。4画面の報酬ゼロ分岐は既存 widget test(count_simon / compare_pika / hard_game ×2 / rhythm)が文言を固定しており、全テストパスで挙動保存を確認。あわせて docs/frontend.md の `StartButton` の所在が #53 移設前のままだったのを修正)
+
+## 74. 同梱フォントの OFL 文面が配布物に入っておらず、リポジトリの LICENSE も無い
+- 重大度: 高
+- 種別: 設計
+- 場所: app/pubspec.yaml:20-27, app/lib/main.dart, リポジトリ直下
+- 問題: OFL 1.1 はフォント再配布時に著作権表示とライセンス文の同梱を求めるが、`assets/fonts/OFL.txt` はアセットにも `LicenseRegistry` にも登録されていない。同じビルドが GitHub Pages と APK Releases で公開されている。リポジトリ自体の LICENSE も未決のまま。
+- 根拠: `grep -n OFL app/pubspec.yaml` 0件、`grep -rn LicenseRegistry app/lib` 0件。ローカル build/web の `assets/NOTICES` に M PLUS / Open Font のエントリ無し。`gh api repos/<owner>/mokomon` は `"license":null, "visibility":"public"`。
+- 提案: `main()` で `LicenseRegistry.addLicense` に OFL.txt を登録し(OFL.txt を assets に追加)、ライセンス表示への導線を用意する。リポジトリの LICENSE は方針を決めて追加する。
+- ステータス: 未対応
+
+## 75. `loadCode` が失敗時にも状態を途中まで書き換える
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/models/game_state.dart:391-402, app/lib/logic/game_controller.dart:418-427
+- 問題: stage/xp/coins/hunger/happy/species を代入した後で `BigInt.parse(f[7])` や `int.parse(f[9])` が例外を投げ得る。catch で false を返すが代入済みの値は戻らず、`applyCode` の doc「成功時のみ状態が置き換わる」と矛盾する。次の `_commit()` で不整合状態が保存される。
+- 根拠: チェックサムの合う `2,4,0,99999,100,100,5,x,0,-1,-1` を使い捨てテストで渡すと `ok=false` なのに `stage=4 coins=99999 species=5`(色は旧種族、ずかん未更新)。チェックサムは mod 97 なので打ち間違いでも約 1/97 で通過する。既存テストはチェックサム不一致しか見ていない。
+- 提案: 全フィールドをローカル変数へパースし終えてから一括代入する。失敗後に状態が不変であることを回帰テストで固定する。
+- ステータス: 対応済み(全フィールドをパースし終えてから代入する順に変更。失敗後に状態が不変であることを test/state_integrity_test.dart で固定 — 修正前は stage/coins/species が書き換わることを確認)
+
+## 76. `SaveStore.load()` が壊れたセーブで「初期状態」ではなく半分読み込んだ状態を返す
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/data/save_store.dart:19-31, app/lib/models/game_state.dart:261-330
+- 問題: `loadJson` は同じ `state` を逐次書き換えるため、途中の型不一致で例外が出ると catch 後に部分適用済みの state がそのまま返る。doc「壊れている場合は初期状態を返す」と矛盾し、次の保存で元データを上書きする。
+- 根拠: 使い捨てテストで `{v:2, stage:4, xp:300, coins:777, species:5, owned:5}`(owned が配列でない)を保存して load すると `stage=4 coins=777 species=5`、色は初期種族のまま・`collection[5]=false`。
+- 提案: catch で新しい `GameState()` を返す(または別インスタンスへパースして成功時のみ採用)。回帰テストを追加する。
+- ステータス: 対応済み(成功時だけ読み込んだ状態を返し、例外時は新しい GameState を返す。再現テストを追加 — 修正前は stage=4 が残ることを確認)
+
+## 77. 金のたまごが、ぴかを育成中・名簿にいる間も何度でも届く
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/models/game_state.dart:184-186, 199
+- 問題: `_goldenEggPending` は `collection[secretSpeciesIndex]` だけを見て、いまの子や名簿にぴかがいるかを見ない。ぴかがキングになるまで、たまごを迎えるたびに種族3が出て名簿にぴかが増え続け、その間 `needsFarewell` も常に false になる。
+- 根拠: 使い捨てテストで「通常種キング3体+いまの子=ぴか stage1」「ぴかが名簿・いまの子=別種族」の両方で `nextEggSpecies == 3`。docs/game-design.md §4 ルール2「育成中・名簿の種族は引かない」の意図に反する(ルール1の文面はこのケースを規定していない)。
+- 提案: `_goldenEggPending` に `&& !_inProgress(secretSpeciesIndex)` を足し、テストと §4 を更新する。
+- ステータス: 対応済み(`_goldenEggPending` に育成中・名簿の判定を追加。再現テスト2件、docs/game-design.md §4 を更新)
+
+## 78. BGM の suspend が状態として保持されず、内部タイマーが一時停止中の BGM を鳴らし直す
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/audio/sfx_player.dart:87-90, 115-120, 166(呼び出し側: app/lib/main.dart:42, app/lib/widgets/evolution_overlay.dart:69)
+- 問題: `suspend` は `syncBgm` の引数で渡されるだけ。`_duckTimer` / `_overrideTimer` は引数なしの `syncBgm()` を呼ぶため、(A) 勝利曲・報酬ジングル中にアプリをバックグラウンドへ送ると数秒後に BGM が鳴り出す、(B) 報酬ジングル直後に進化カットシーンへ入ると無音のはずの演出に BGM が重なる。
+- 根拠: 偽プレイヤー+fakeAsync で再現: ジングル→suspend→3秒で `[release, play, pause, pause, resume]`、勝利曲→suspend→12秒で `[..., pause, release, stop, play]`。既存の sfx_player_test は suspend→明示的な resume しか見ていない。バックグラウンド時のタイマー発火は OS 依存で実機未確認(iOS は遅延し得る)。
+- 提案: `_suspended` フラグを持ち `syncBgm({bool? suspend})` で更新、`!_suspended && enabled()` で判定する。上の2シーケンスを回帰テストにする。
+- ステータス: 対応済み(`_suspended` を状態として保持。`syncBgm({bool? suspend})` は省略時に停止状態を変えない。一時曲の開始と進化カットシーンの終了で停止を解く。ジングル/勝利曲の2シーケンスを回帰テスト化。引数なしの `syncBgm()` で復帰していた既存テスト1件は新しい呼び方に更新。バックグラウンド時の実機挙動は未確認)
+
+## 79. 有料背景8テーマに飾りの case が無く、「そら」の雲と鳥が出る
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/widgets/bg_decor.dart:408(`default: // sora`), app/lib/data/backgrounds.dart:41-55
+- 問題: `bgThemes` 23件のうち fukaiumi / janguru / candy / oshiro / aurora / onsen / yoichi / hanabatake に case が無い。「ふかいうみ」「よいちまつり」「オーロラ」などの背景に白い雲2つと🐦が出る。追加漏れを検出するテストも無い。
+- 根拠: backgrounds.dart のキー23件と bg_decor.dart の case 14件を突き合わせて確認。docs/frontend.md:67 は「背景テーマを追加したら case を1つ足す」。`bgDecor` を参照するテストは0件。
+- 提案: 8テーマの case を足す。`case 'sora':` を明示して default を assert にし、全キーを回すテストを1本追加する。
+- ステータス: 対応済み(8テーマの飾りを追加。未知キーは assert に落とし、全テーマを回す test/bg_decor_test.dart を追加。飾りの絵柄は既存テーマの作法に合わせた新規デザインなので要目視確認)
+
+## 80. ショップ・ずかん・あそぶのグリッドセルが狭い端末で下にはみ出す
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/widgets/shop_sheet.dart:186, 208, 261, app/lib/widgets/book_sheet.dart:441, app/lib/widgets/game_chooser.dart:47-63, 79
+- 問題: セルの高さは「幅÷固定アスペクト比」で決まるが、中身の高さは幅に依存しない。はいけいセルのラベル `'${theme.name} 🪙${theme.cost}'` は maxLines も FittedBox も無く長い名前が3〜4行に折り返す。既存テストは 800x600+テスト用フォントなので検出できない。
+- 根拠: 実フォントを読み込んだ使い捨て widget test の実測: 幅393でずかん「そだてちゅう」セル 9.5px・はいけい 6.2px、幅360ではいけい最大31px・きせかえ 8.6〜16px、幅320であそぶタイル 5.7px(RenderFlex overflow)。幅430では発生せず。絵文字の行高は Apple Color Emoji で計測(Android の Noto では数px変わり得る)。
+- 提案: セル高さを中身から決める(`mainAxisExtent`)。はいけいのラベルは `FittedBox(scaleDown)`+`maxLines: 1` にする。幅360/393の widget test を実フォントで追加する。
+- ステータス: 対応済み(`ShrinkToFit` を ui_kit に追加し、きせかえ/はいけい/ずかん/あそぶのセルに適用。はいけいは なまえ と ねだん を別の行に分けて各1行に。アプリのフォントを読み込んだ幅320/360/393のテストを追加 — 修正前は最大45pxのはみ出しを確認。絵文字フォントはテストで再現できないため実機確認が望ましい)
+
+## 81. おえかきの「ぜんぶけす」を5回連打すると、消した絵が「もどす」で戻せなくなる
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/screens/paint_screen.dart:345-353(`_clear`), 163-170(`_pushUndoSnapshot`)
+- 問題: `_clear()` は空のキャンバスでも毎回スナップショットを積む。`_undoDepth = 4` なので空スナップショットが本物の世代を押し出して dispose する。同時に `clearPattern()` で保存済み模様も消えるため絵が完全に失われる。
+- 根拠: 使い捨て widget test: 線を1本描く→「ぜんぶけす」×5→「もどす」×6→「できた!」で保存画像の中心アルファが 0。1回だけなら戻る(既存テストが固定)。
+- 提案: `_baseImage == null && _ops.isEmpty` なら `_clear()` を何もせず返す。連打の回帰テストを足す。
+- ステータス: 対応済み(空のキャンバスでは `_clear()` が何もしない。5連打→もどす で線が戻る回帰テストを追加)
+
+## 82. 給餌後の遅延進化チェックが、上に積まれた別画面の上にカットシーンを出す(#51 と同型の取り残し)
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/screens/home_screen.dart:528(900ms), 151(起動時1200ms), 531-541
+- 問題: `_checkEvolve()` は `_evoBusy` と `mounted` しか見ず、ホームが最前面かを確認しない。給餌でしきい値を超えてから 900ms 以内におみせやミニゲームを開くと、その上に進化演出が出る。Timer 駆動のゲームは裏で進み続ける。
+- 根拠: 使い捨て widget test: xp=44 でりんご給餌(47)→直後に別ルートを push→900ms 後に「すごい!!」が最前面に出た。おみやげ側は `_maybeShowGift` で `isCurrent` を見ている(#51)。
+- 提案: `_checkEvolve` 冒頭に `ModalRoute.of(context)?.isCurrent != true` の return を入れ、モーダルやゲームから戻った後にも再チェックを呼ぶ。
+- ステータス: 対応済み(`_checkEvolve` はホームが最前面のときだけ開始。ごはん/なまえ/ずかん/おみせを閉じた時にも再チェック。別画面の上に出ないこと・戻ってから進化することをテストで固定)
+
+## 83. きらきらゲージの 50%/85% 吹き出しが、ほとんどの経路で表示されない
+- 重大度: 中
+- 種別: バグ
+- 場所: app/lib/screens/home_screen.dart:183-193(`_sparkleProgressHint`), 341-350, 358
+- 問題: 進捗ヒントは `_onStateChanged` の中で出るが、直後に呼び出し元がなで・💨のセリフで `_hint()` を上書きする。ミニゲーム・おえかき経由ではホームが隠れている間に消える。メーター廃止後はこれが唯一の進捗表示。また `_lastSparkle` が初期値0のままで、`kingSparkle≥50` で起動すると最初の状態変化で「またいだ」と誤判定する。
+- 根拠: 使い捨て widget test: キング・kingSparkle=49 でなでる→51 になるが「きらきらが たまってきた…!」は0件。きらきら進捗ヒントのテストは既存スイートにゼロ。
+- 提案: 進捗ヒントを保留フラグにして他のセリフより優先して出す。`_lastSparkle` は initState で `s.kingSparkle` に合わせる。
+- ステータス: 対応済み(進捗セリフを保留し、直後のセリフの代わりに出す。別画面中にまたいだ分は戻って最初のセリフで出す。`_lastSparkle` は initState で初期化。テスト2件を追加)
+
+## 84. かぞえてタッチ/けいさんタッチの正解が、常に3択の真ん中の数になる
+- 重大度: 中
+- 種別: 設計
+- 場所: app/lib/logic/minigames.dart:604-605(CountGame), 806-807(MathGame)
+- 問題: `choices = [answer-1, answer, answer+1]` を並べ替えるだけなので、数えたり計算したりしなくても「まんなかの数」を選べば全問正解できる。学習ゲームとして成立しない。
+- 根拠: コードを読んで確認。使い捨てテストで seed 0〜299×6ラウンドを回し、両ゲームとも正解は例外なくソート後の中央値だった。
+- 提案: 正解の位置を乱数でずらす(`base = answer - rng.nextInt(3)` を下限でクランプ)。「正解が最小/最大にもなる」テストを追加する。プロトタイプ・仕様との差分になるため要確認。
+- ステータス: 未対応
+
+## 85. `docs/ci.md` がワークフローの実態と矛盾している
+- 重大度: 中
+- 種別: リファクタ
+- 場所: docs/ci.md:13-20, 37, 46-50, 83-87, 101, .github/workflows/ci.yml:75, 133
+- 問題: 必須チェック名が `build (android debug)`(実ジョブ名は `build (android apk)`)、「現時点で CD なし」(deploy-web / release-apk が main への push ごとに公開)、ジョブ表に release-apk が無い、Xcode 要件が同一文書内で 15+ と 16.2 以上、権限昇格を「release-apk のみ」と記載(deploy-web も pages: write / id-token: write)。ブランチ保護は「直 push 禁止」と書くが未設定。リリースノートは「デバッグ鍵署名」と書くが実際は CI 用固定鍵。
+- 根拠: docs/ci.md と ci.yml の該当行を突き合わせて確認。`gh api .../branches/main/protection` は 404(Branch not protected)。
+- 提案: ジョブ表・チェック名・CD 節・Xcode 要件・権限・リリースノート文言を現状に合わせる。ブランチ保護は設定するか「一人開発のため未設定」と明記する(要判断)。
+- ステータス: 対応済み(範囲縮小: docs/ci.md のジョブ表・チェック名・権限・Xcode 要件・CD 節と、ci.yml のリリースノート文言を修正。ブランチ保護を設定するかどうかと、既存リリース `apk-latest` のノート書き換えは判断が要るため未着手)
+
+## 86. 公開リポジトリの履歴に個人メールアドレスのコミットが2件残っている
+- 重大度: 中
+- 種別: 設計
+- 場所: git 履歴(2026-07-11 の2コミット: 9ddcdea, 899ac52)
+- 問題: オーナー規則「公開リポジトリに個人名・秘密情報を含めない」に対し、作者メールが noreply でないコミットが2件ある。
+- 根拠: `git log --format=%ae` を集計すると noreply 106件・Gmail 2件。追跡ファイルに氏名・鍵・トークンは無し(.jks / key.properties / .env も未追跡)。
+- 提案: 許容するか履歴を書き換えるか決める(書き換えは force push が必要)。GitHub の「Block command line pushes that expose my email」で再発を防ぐ。
+- ステータス: 未対応
+
+## 87. Dependabot の PR 5件が最長4か月半放置されている(pub outdated 含む)
+- 重大度: 中
+- 種別: 設計
+- 場所: .github/dependabot.yml, .github/workflows/ci.yml, app/pubspec.lock
+- 問題: checkout 4→7、download-artifact 4→8、upload-artifact 4→7、setup-java 4→6、shared_preferences 2.5.5→2.5.6 が未マージ。CLAUDE.md「古いまま放置しない」、docs/ci.md「メジャー更新は1つずつ検証とセットで取り込む」に反する。
+- 根拠: `gh pr list` で5件(最古 2026-07-13)。`flutter pub outdated` は直接依存 shared_preferences のみ遅れ、推移的依存14件が upgradable、dev 依存は最新。SDK 制約 ^3.8.0 と CI の Flutter 3.44.6 は整合。
+- 提案: 1件ずつ CI を確認してマージする。推移的依存は `flutter pub upgrade` 後にテストを実行する。
+- ステータス: 未対応
+
+## 88. 回帰テストが守るべきものを守れていない(あいことばのクランプ、#6 の種族数)
+- 重大度: 中
+- 種別: リファクタ
+- 場所: app/test/game_state_test.dart:233-245, app/test/new_games_test.dart:10-22
+- 問題: `clamps out-of-range values` は範囲内の値の往復しか見ておらず、`loadCode` のクランプを消しても通る。#6 の回帰テスト `defaults to speciesList.length, not a hardcoded number` は `inInclusiveRange(0, length-1)` だけで、元のバグ(9にハードコード)を再導入しても通る。
+- 根拠: 両テストの本体を読んで確認。範囲外の値を持つあいことばを作るテストは全ファイルに無い。
+- 提案: 範囲外値(stage=9 / species=99 / hunger=500 / coins=-1)のコードを手作りしてクランプ結果を検証する。もぐらは多数回スポーンさせ、旧上限以上の index が出ることを確認する。
+- ステータス: 対応済み(範囲外値のあいことばを手作りしてクランプを検証するテストを追加し、名前だけの旧テストは実態どおりに改名。もぐらは全 seed で出現した種族の集合を見て、旧上限9以上が出ることを確認する形に置き換え)
+
+## 89. `gameRegistry` の画面生成と「あそぶ」の遷移・復帰経路が一度もテストで実行されない
+- 重大度: 中
+- 種別: リファクタ
+- 場所: app/test/hard_game_screens_test.dart:177-212, app/lib/screens/game_registry.dart:35-124, app/lib/screens/home_screen.dart:399-410
+- 問題: テスト名は `game chooser lists all 20 games` だが確認するのは8タイトルだけ。registry の件数・key 一意性、各 `entry.build(c)`、おまかせ🎲、選択→BGM切替→push→復帰(「たのしかった〜!」・進化チェック・保留おみやげ)がどれも未検証。
+- 根拠: `flutter test --coverage` の lcov で registry の builder 20行と `_onPlayPressed` の遷移部分が0ヒット。
+- 提案: 「gameRegistry は20件・key 一意」「各 entry.build が例外なく pump できる」「あそぶ→タイル→画面→戻る」の3本を追加する。
+- ステータス: 対応済み(test/registry_and_items_test.dart: 20件・key/タイトル一意、全20画面の生成と破棄、あそぶ→タイル→画面→戻るの通しを追加。おまかせ🎲は既存テストがカバー)
+
+## 90. きせかえ40種の描画が CI で一度も実行されない(常にスキップされる4テストの中にしか無い)
+- 重大度: 中
+- 種別: リファクタ
+- 場所: app/test/render_preview_test.dart:19, 68, 107-144, app/test/render_app_icon_test.dart:17, app/lib/widgets/creature_items.dart
+- 問題: 全アイテムを描くのは環境変数 `MOKOMON_PREVIEW_DIR` 未設定でスキップされるプレビュー生成テストだけ。`paintEquipItem` は default 無しの文字列 switch で、キー漏れは「何も描かれない」だけなので気づけない。
+- 根拠: lcov で creature_items.dart は 21/505 行(4%)。通常テストで描かれるのはリボン1種。スキップ4件の理由は全て同じ環境変数。
+- 提案: 「描画する」と「PNG を書く」を分け、描画(全アイテム・全表情・アイコン)は常時実行して例外なし・描画が空でないことを確認する。
+- ステータス: 対応済み(範囲縮小: 全40アイテムについて「painter の case が何か描く」「いきものに着せて例外なし」を常時実行するテストを追加。PNG を書き出す4テストは開発用ジェネレータなのでスキップのまま残した)
+
+## 91. おえかき系テストが固定400msの実時間待ちに依存している(#44 の取り残し)
+- 重大度: 中
+- 種別: リファクタ
+- 場所: app/test/collection_flows_test.dart:284, 323, 416, 485, app/test/paint_undo_preview_test.dart:78
+- 問題: `runAsync` 内の `Future.delayed(400ms)` でぬりつぶし(実 async の toImage / toByteData)の完了を仮定しており、負荷の高い CI で落ち得る。
+- 根拠: 該当行を確認。home_pattern_image_test.dart:66 の `waitFor(cond)` は #44 で条件ポーリング化済み。
+- 提案: `waitFor` を helpers.dart に移し、条件ポーリングに置き換える。
+- ステータス: 対応済み(`waitFor` を helpers.dart に移し、「もどす」ボタンの有効化を完了条件にして4箇所を置換。連続2回目のぬりつぶしだけは外から完了を観測できないため固定待ちを残し、理由をコメントに明記)
+
+## 92. `docs/frontend.md` と `app/README.md` の数・構成が古い
+- 重大度: 中
+- 種別: リファクタ
+- 場所: docs/frontend.md:23-25, 42, 45, 77, 109, app/README.md:5-39
+- 問題: frontend.md: 「あそぶ19種」(実際20)、screens の一覧が5ファイル(実際25)、data に backgrounds が無い、「75+ケース」(実測318)、遷移図がミニゲーム3種のまま、部品表に `BigActionButton` / `showNotEnoughCoinsToast` / `TimedArcadeGameMixin` が無い。app/README.md: 「種族7種・ごはん3種・きせかえ6種・ミニゲーム3種・ホーム画面(骨組み)」と `flutter create` の案内が残る(実際は 16 / 14 / 40 / 20)。
+- 根拠: 各記述をコード(game_registry.dart、data/*.dart、テスト実行結果)と突き合わせて確認。
+- 提案: 数値は「gameRegistry 参照」などコードを正とする書き方にし、構成・表・図を更新する。app/README.md は削除してルート README へ誘導するか書き直す。
+- ステータス: 対応済み(frontend.md: 遷移図・構成・部品表を更新し、ゲーム数とテスト件数はコード参照の書き方に変更。app/README.md は骨組み時代の内容を捨て、コマンドと docs へのリンクだけに)
+
+## 93. 名簿が空のまま `needsFarewell` が true になり、たまごを迎えられない(+到達不能なフォールバック抽選)
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/models/game_state.dart:195, 202-216, app/lib/widgets/book_sheet.dart:125-131, 284-305
+- 問題: 全種族がずかん登録ずみで名簿が空だと「どの子と おわかれする?」に行が出ず「やめる」しか押せない。あいことばは名簿を運ばないので、全種コンプのコードを別端末で復元するとこの状態になる(ずかんから adoptKing すれば抜けられる)。一方 `nextEggSpecies` の全入手時フォールバックは `needsFarewell` に阻まれて本番から到達せず、委譲するだけのローカル関数 `inProgress` も残っている。
+- 根拠: 使い捨てテストで collection 全 true・名簿空のとき `needsFarewell=true`。`_pickFarewell` は名簿の行を作るだけで空の分岐が無い。フォールバックを通るのはテスト `all owned: picks any species different from current` のみ。
+- 提案: 名簿が空ならフォールバック抽選に流す(既存コードが生きる)。そうしないならフォールバックとそのテストを削除する。
+- ステータス: 対応済み(名簿が空なら `needsFarewell` を false にして全種族抽選へ流す。到達不能だったフォールバックが生き、委譲だけのローカル関数は削除。docs/game-design.md §4 を更新)
+
+## 94. オフライン減衰の「下限」が下限未満の値を引き上げ、たまごにも減衰がかかる
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/models/game_state.dart:227-228
+- 問題: `max(15, hunger - …)` なので、起動中の減衰(下限0)で15未満まで下がった値が再起動だけで 15/20 に回復する。また stage 判定が無く、起動中は減衰しないたまごにもオフライン減衰がかかる。
+- 根拠: 使い捨てテストで hunger=0, happy=0・経過0分→ `hunger=15 happy=20`。プロトタイプ(prototype/mokomon.html:526)も同じ式なので移植由来。
+- 提案: `min(現在値, max(15, …))` にする。たまごの扱いは docs/game-design.md §2 に明記する(仕様判断を含む)。
+- ステータス: 対応済み(範囲縮小: 下限は「これより下げない」だけにし、下限未満の値を引き上げないよう修正。たまごへのオフライン減衰は仕様判断が要るため未着手)
+
+## 95. Android の戻るボタンで進化カットシーンを抜けられ、未登録なのに登録トーストが出る
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/widgets/evolution_overlay.dart:22-30, app/lib/screens/home_screen.dart:536-540
+- 問題: カットシーンに `PopScope` が無い。リビール前に戻ると dispose がタイマーを止めて `applyEvolution` が呼ばれないが、`_checkEvolve` は `next == kingStage` だけを見て「ずかんに とうろくされたよ!」を表示する。進化自体は次のチェックでやり直される。
+- 根拠: `grep -rn PopScope app/lib` 0件。home_screen.dart:536-540 のトースト条件を確認。コードを追った結果で、実機では未確認。
+- 提案: リビール前は `PopScope(canPop: _revealed)` にし、トーストの条件を `s.stage == kingStage` に変える。
+- ステータス: 対応済み(リビール前は `PopScope(canPop: false)`。トーストは実際にキングになった時だけ。戻るボタンを押しても進化が完了するテストを追加)
+
+## 96. 非ループ override BGM の再生が失敗すると、勝利曲がラッチされて BGM が戻らない(#49 の残り)
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/audio/sfx_player.dart:95-125
+- 問題: `_overrideTrack` の代入は try の前、復帰タイマーの生成は try 内の `play()` の後。`play()` が例外を投げるとタイマー無しで勝利曲が設定されたままになり、次の `syncBgm()` が勝利曲を1回鳴らした後は無音になる。
+- 根拠: 偽プレイヤーで再現: `[release, play, stop, release, play-failed, play]`(最後は勝利曲)、30秒後も追加の呼び出し無し。
+- 提案: catch 内で非ループ失敗時は `_overrideTrack = null` に戻して `restartBgm()` を呼ぶ。回帰テストを追加する。
+- ステータス: 対応済み(一発ものの再生失敗時は差し替えを解除してホームBGMへ戻す。回帰テストを追加)
+
+## 97. 終了オーバーレイの結果文と進化リビールの文言が、狭い端末で崩れる
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/widgets/game_overlays.dart:135-142, app/lib/widgets/evolution_overlay.dart:152-163
+- 問題: `GameEndOverlay` の result に `textAlign` も横パディングも無く、折り返すと画面左端から2行になる。進化リビールは `SizedBox(height: 36)` に fontSize 24 の Text を入れており、折り返すと2行目が切れる。
+- 根拠: 実フォントでの実測: 「ざんねん! また ちょうせんしてね」は幅394pxで、幅393以下の端末で2行・左寄せ。「もじゃもじゃまる に しんかした!!」は幅372pxで、幅360以下で「しんかした!!」の行が欠ける。同ファイルの `GameOverOverlay` には `textAlign: center` がある。
+- 提案: result に `textAlign: TextAlign.center` と `_OverlayScrim` の横パディングを付ける。進化文言は `FittedBox(scaleDown)` で1行に収める。
+- ステータス: 対応済み(結果文は中央寄せ+左右24の余白。進化文言は1行のまま縮めて収める。幅320のテストを追加 — 進化文言は修正前に必要高さ68 > 枠36 を確認)
+
+## 98. おえかきで「少し押してからなぞる」と操作が二重に積まれる
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/screens/paint_screen.dart:510-515
+- 問題: `onPanStart` と `onTapDown` の両方が `_onPanStart` を呼ぶ。指を置いて約100ms以上たってから動かすと両方が発火し、同じ位置に op が2つ入る(ふで: 点が「もどす」1回で残る/スタンプ: 2個重なる/バケツ: undo 世代を1つ無駄にする)。
+- 根拠: 使い捨て widget test: 200ms 押してからドラッグ→「もどす」1回→保存画像の始点アルファが 255。すぐドラッグした対照は 0。
+- 提案: `onTapDown` をやめて `onTapUp` で単発の点・スタンプ・バケツを処理する。
+- ステータス: 対応済み(`onTapDown` を `onTapUp` に変更。押してからなぞる→もどす1回で消えること、単発タップで点が残ることをテストで固定)
+
+## 99. なぞってかこう: 指を離して描き直すと、前の線の終点と直線でつながる
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/screens/trace_screen.dart:107-112, 174-178
+- 問題: ストロークの区切りを持たず、全点を1本の Path で `lineTo` している。2画で描くと画の間に余計な直線が引かれる(採点は点集合なので影響なし)。
+- 根拠: コードを読んで確認: onPanStart が同じ `_strokePoints` に追加し、描画は first から順に lineTo。
+- 提案: `List<List<Offset>>` にして onPanStart で新しい画を始め、`traceCoverage` には平坦化して渡す。
+- ステータス: 対応済み(画ごとの点列で持ち、`traceStrokesPath` が画ごとに別の輪郭を作る。輪郭数のユニットテストを追加 — 新設関数のテストなので「修正前に失敗」は確認できていない)
+
+## 100. 背景を変えても、ホームの空グラデーションだけ古いまま残る
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/screens/home_screen.dart:567-576
+- 問題: `bg` を `ListenableBuilder` の外で読んでいる。飾り(bgDecor)は builder 内なので即時に変わるが、グラデーションは State の再ビルドまで変わらず、おみせで背景を選ぶとモーダルの後ろが「新しい飾り+古い空」になる。
+- 根拠: 使い捨て widget test: ダイアログ表示中に背景変更→グラデーションは旧色のまま、閉じると更新(`ModalRoute.of(context)` 依存による偶然の再ビルド)。
+- 提案: グラデーションの Container を `ListenableBuilder` の内側へ移す。
+- ステータス: 対応済み(グラデーションを ListenableBuilder の内側へ移動。背景変更の直後に色が変わるテストを追加)
+
+## 101. 「ひとりごと」が、ホームが隠れている間や操作の最中にも鳴る
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/screens/home_screen.dart:156-171(`_scheduleIdleChatter`)
+- 問題: 発火条件が `mounted` のみで、ミニゲーム中・おえかき中も20〜32秒ごとに `playBabble` が鳴る。操作でタイマーをリセットしないため、なでている最中にも「ひまだな〜」が出て表示中のセリフを上書きする。仕様は「放置中、20〜32秒ごと」。
+- 根拠: コードを読んで確認。docs/game-design.md:72。
+- 提案: 発火時に `isCurrent` を確認し、タップや各ボタン操作で `_scheduleIdleChatter()` を呼び直す。
+- ステータス: 対応済み(ホームが最前面のときだけ鳴く。ホームへのタッチでタイマーを数え直す。テスト2件を追加、docs/game-design.md を更新)
+
+## 102. サイモンの連続タップでパッド点灯が早く消える/リズムタッチの終了待ちに「じゅんび…」が出る
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/screens/simon_screen.dart:89-90, app/lib/screens/rhythm_screen.dart:68-74, 122-124
+- 問題: サイモンの消灯タイマーが「どのタップの分か」を見ず、A の150ms後に B を押すと B の点灯が70msで消える。リズムタッチの `_finish()` は `_Phase.ready` を使い回し、最後のビートの後500msに開始前の文言が出る。どちらも表示のみの不具合。
+- 根拠: コードを読んで確認: `_after(220, () => setState(() => _lit = null))`、`_phase == _Phase.ready ? 'じゅんび…'`。
+- 提案: サイモンは `if (_lit == pad) _lit = null`。リズムは終了待ち用の phase を足すか `_game.finished` で文言を出し分ける。
+- ステータス: 対応済み(サイモンは自分が点けたパッドだけ消灯。リズムは finishing フェーズを追加し、終了待ちの文言を「おしまい!」に — この文言は新規なので要確認。テスト2件を追加)
+
+## 103. ホーム BGM(曲1)のループ長が拍グリッドより 210ms 短い
+- 重大度: 低
+- 種別: バグ
+- 場所: app/lib/audio/sound_synth.dart:732-737(`_render`), 557
+- 問題: WAV の長さは「最後に鳴る音の終わり+0.03秒」。`_song` は各音を拍の0.9倍で切り、bgm は末尾が休符なので、ループの継ぎ目が1/3拍ほど前に詰まる。
+- 根拠: `durationFor` の実測と拍数×拍長の比較: bgm 18990ms 対 19200ms(−210ms)、bgm3 −50ms、他は±10ms以内。
+- 提案: `_song` がループ長を返し、`_render` に最小長として渡す。長さのテストを追加する。
+- ステータス: 対応済み(`_song` が無音の1音を置いてループ長を拍グリッドに揃える。bgm が 19200ms になるテストを追加 — 修正前は 18990ms。他の `_song` 製の曲も数十ms長くなる)
+
+## 104. アーケード3ゲームは 0 コインでも「🎉 +0 コイン げっと!/やったー!」を出す(#73 の適用漏れ)。報酬ゼロ終了でも xp・happy・ジングルが付く
+- 重大度: 低
+- 種別: 設計
+- 場所: app/lib/screens/timed_arcade_game.dart:75-76, app/lib/logic/game_controller.dart:167-179
+- 問題: docs/frontend.md は「報酬ゼロで終わりうるゲームは `GameEndOverlay.reward` を使う」と定めたが、キャッチ/ふうせん/もぐらは無タップで0になり得るのに通常コンストラクタのまま。また `finishMinigame(0)` は「ざんねん!」表示でも報酬ジングルを鳴らし happy+12・xp+10 を与える(ぴかっとタッチでフライング5回を繰り返すと約5秒ごとに xp を稼げる)。
+- 根拠: コードを読んで確認。仕様は「クリアで」(docs/game-design.md:143)で、0報酬終了を含むかは書かれていない。
+- 提案: 画面は `GameEndOverlay.reward(reward: gameScore, …)` に置換し0点終了のテストを足す(挙動保存: >0 の文言は同一)。0報酬時の xp・happy・ジングルは仕様を決める(要判断)。
+- ステータス: 未対応
+
+## 105. リズムタッチは4パッド同時連打で必ず満点になる。判定幅の記述「±150ms」も実装と違う
+- 重大度: 低
+- 種別: 設計
+- 場所: app/lib/logic/minigames.dart:1198-1205, docs/game-design.md:236-237
+- 問題: `wrongPad` はビートを消費せずペナルティも無いので、毎ビート全パッドを叩けば 20/20(=bigScoreCoins、勝利曲つき)になる。コンストラクタには置きっぱなし連打対策があり意図と矛盾して見える。doc コメントと §5 の「±150ms」は、実装では `msSinceLit <= 150`(光った後の片側のみ)。
+- 根拠: コードを読んで確認。使い捨てテストで各ビートに pad 0〜3 を全部 tap して `reward=20`。仕様「まちがいタッチはノーカウント」には沿っている。
+- 提案: 誤パッドでそのビートを消費するか、抜け道を許容する旨を §5 に書く(要判断)。「±150ms」は「光ってから150ms以内」に直す。
+- ステータス: 未対応
+
+## 106. 時間採点の3画面が `Stopwatch()` を直接持ち、テストから時間分岐に届かない
+- 重大度: 低
+- 種別: 設計
+- 場所: app/lib/screens/rhythm_screen.dart:38, pika_screen.dart:32, order_screen.dart:28
+- 問題: `Stopwatch` は widget test の仮想時間に従わず経過が常に約0msになる。リズムの `RhythmTap.hit`、ぴかっとの +2/+1、じゅんばんの 10/6 コインの各分岐が未到達で、既存テストの「+15 コイン」「+16 コイン」は実時間が短いことに依存している。
+- 根拠: lcov で rhythm_screen.dart の hit 分岐が0ヒット。compare_pika_screens_test.dart:53-72 はテスト自身が「タップ反応が数ms」と注記。
+- 提案: 経過時間の取得元を注入可能にする(3箇所目なので共通化)。そのうえで各分岐を決定的にテストする。
+- ステータス: 未対応
+
+## 107. レイヤー依存がドキュメントの宣言と食い違っている
+- 重大度: 低
+- 種別: 設計
+- 場所: app/lib/models/game_state.dart:4-6, app/lib/logic/game_controller.dart:6-11, app/lib/logic/trace_game.dart:6, app/lib/logic/creature_motion.dart:7, docs/frontend.md:41-56
+- 問題: frontend.md は「models = 純Dart・Flutter非依存、依存方向 models ← logic」と書くが、models は data(species / items / backgrounds)を import し、data は `dart:ui` の Color を使う。GameController は具象の SaveStore(shared_preferences)と SfxPlayer(audioplayers)を直接 import する。logic の trace_game / creature_motion は `dart:ui` の Path / Offset に依存する。
+- 根拠: 各ファイルの import 行を確認。CLAUDE.md は「内側の層にポートを定義しインフラ層で実装する」。
+- 提案: 最小なら frontend.md を実態(マスタは data、`dart:ui` の値型は許容)に合わせる。厳密にやるならマスタ色を int にして models 側へ寄せ、SaveStore / Sfx の抽象を logic に置く(要判断)。
+- ステータス: 未対応
+
+## 108. `docs/frontend.md` の画面規約に合っていない実装が残っている(Timer 直生成・RoundProgressDots・ChoiceCard)
+- 重大度: 低
+- 種別: 設計
+- 場所: app/lib/screens/home_screen.dart:158, 294, app/lib/screens/rhythm_screen.dart:114-118, app/lib/screens/order_screen.dart:107, word_build_screen.dart:126, stroop_screen.dart:97
+- 問題: 「画面で Timer を直接 new しない」に対しホームの `_idleTimer` / `_hintTimer` が一発 Timer を直接生成(張り直しが必要で `later()` では書けない)。「新しいミニゲーム画面でも RoundProgressDots を必ず使う」に対しリズムタッチは StatPill で代替。「独自の Material+InkWell を書かず ChoiceCard を使う」に対し order / word_build / stroop が自前実装(#70 の対象外だった)。
+- 根拠: 規約(docs/frontend.md)と該当行を突き合わせて確認。
+- 提案: `later` がキャンセル可能なハンドルを返すようにするか規約に例外を書く。RoundProgressDots の規約は「ラウンド制の画面」に限定するか使う。`ChoiceCard` に color 引数を足して3画面を置換する。
+- ステータス: 未対応
+
+## 109. なぞってかこうだけセッション進行のルールが画面にあり、形キーが文字列で未知キーは黙って「まる」になる
+- 重大度: 低
+- 種別: 設計
+- 場所: app/lib/screens/trace_screen.dart:29-66, app/lib/logic/trace_game.dart:15, 57, 63
+- 問題: 形の抽選・星とコインの累積・終了判定が State にあり(他の19ゲームは logic の Game クラス)、widget を通さないと検証できない。`traceShapePath(String key)` は `default: // circle` が typo や追加漏れを吸収し、網羅性チェックが効かない。
+- 根拠: コードを読んで確認。logic/trace_game.dart は関数だけでセッション状態を持たない。
+- 提案: `TraceSession`(shapes / judge / coins / finished)を logic に切り出し、形は `enum TraceShape`+網羅的 switch にする。
+- ステータス: 未対応
+
+## 110. コードと矛盾する doc コメント・仕様書の記述(細かいもの)
+- 重大度: 低
+- 種別: リファクタ
+- 場所: app/lib/data/species.dart:8, app/lib/logic/game_controller.dart:105, app/lib/logic/minigames.dart:9-11, app/lib/widgets/creature_bodies.dart:11, docs/game-design.md:19-20, 210, 248, 315
+- 問題: species.dart: names の説明が4段階のまま(実データは5要素)。game_controller: 「下部30%タップ or 6% で💨」だが下部でも確率25%。minigames.dart: ミス制対象の列挙にもじさがし/ペアもじ/ことばづくりが無い。creature_bodies: 「stage3=0.5」だが実装は0.7。game-design.md: 「species index (0-14)」「collection[15]」(実際16種)、ぴったりストップ「往復/秒」(実装は片道/秒)、「ごはん/あそぶは3列グリッド」(ごはんは2列)、デフォルト背景の例「ろぼっち→ゆき」(実装はうちゅう)。§2 の状態表に bgmTrack / nickname / bg / ownedBg / kingSparkle / unlockedStamps / roster が無い。
+- 根拠: 各記述を該当コードと突き合わせて確認。
+- 提案: すべてコード側に合わせて修正する。
+- ステータス: 対応済み(doc コメント4箇所と docs/game-design.md の6箇所をコードに合わせて修正。§2 の状態表に不足していたフィールドも追記)
+
+## 111. 過去の修正 #33・#60 が widgets と main.dart に届いていない
+- 重大度: 低
+- 種別: リファクタ
+- 場所: app/lib/widgets/creature_view.dart:85, 91, app/lib/main.dart:53
+- 問題: #33 は screens の2箇所だけ `secretSpeciesIndex` にしたが、creature_view.dart の金のたまご判定は生の `species == 3` のまま。#60 の `accentGreen` も `colorSchemeSeed: const Color(0xFF34C98E)` に残っている。
+- 根拠: grep で確認。
+- 提案: それぞれ定数に置き換える。
+- ステータス: 対応済み(creature_view.dart は `secretSpeciesIndex`、main.dart は `accentGreen` に置換)
+
+## 112. デッドコード(`goldColor` / `RoundProgressDots.color` / `Food.desc`)
+- 重大度: 低
+- 種別: リファクタ
+- 場所: app/lib/widgets/ui_kit.dart:12, app/lib/widgets/game_overlays.dart:330, app/lib/data/foods.dart:8
+- 問題: `goldColor` は定義のみ。`RoundProgressDots.color` は全呼び出しで既定値。`Food.desc` は14件の文言がどこにも表示されない(#57 と同型。プロトタイプは表示していた)。
+- 根拠: grep で参照0件を確認。
+- 提案: 上2つは削除する。`desc` は表示するか削除するかを決める。
+- ステータス: 対応済み(範囲縮小: `goldColor` と `RoundProgressDots.color` を削除。`Food.desc` は表示するか削除するかの判断が要るため未着手)
+
+## 113. 結果文言・説明テキスト・UI 色の重複(三度目の法則超え)
+- 重大度: 低
+- 種別: リファクタ
+- 場所: app/lib/screens/puzzle_screen.dart:98, compare/count/kata_match/math/stroop_screen.dart:46, app/lib/widgets/book_sheet.dart:110-152, 280-285, 325-330, app/lib/widgets/stat_meter.dart:32, code_dialog.dart:78, 102, 116 ほか
+- 問題: `'ぜんぶ せいかい! +${_game.reward} コイン!'` が6画面で一字一句同じ。ヘッダ下の説明行(SizedBox+w800・ink2Color の Text)が12画面で同型。`RoundProgressDots(size: 10, trackColor: Color(0xFFD9DEEA))` の同じ上書きが3画面。book_sheet の説明文 TextStyle が同一ファイルに3回、たまごボタンは `BigActionButton` の手書き再実装。UI の枠・影の色(`0xFFEEF0F7` = fieldGray と同値、`0x1F3A3F52` 約10回、`0xFFE3E6F0` 4回、`0xFFEAFAF1` 6回)がトークンを通っていない。
+- 根拠: grep と該当箇所の引数比較で確認。描画・パレットの色ではなく UI の枠・影なので、過去の「色データは据え置き」の決定の対象外と判断。
+- 提案: `buildRoundGuessOverlays` の result に既定値を持たせる。説明文は ui_kit の部品にし、たまごボタンは BigActionButton に置換する。`shadowInk` / `borderGray` / `ownedTint` を ui_kit に追加する。
+- ステータス: 対応済み(範囲縮小: 「ぜんぶ せいかい!」は `buildRoundGuessOverlays` の既定値にして6画面から削除。UI 色は `shadowInk` / `borderGray` / `ownedTint` / `fieldGray` に置換。説明行12画面・進捗ドットの上書き3画面・book_sheet の説明文とたまごボタンは、まとめると見た目が変わるため未着手)
+
+## 114. テストコードの品質(名前と中身の矛盾・弱いアサート・足場の重複・型検査の回避・実時間 sleep)
+- 重大度: 低
+- 種別: リファクタ
+- 場所: app/test/minigame_screens_test.dart:69, polish_test.dart:251, collection_flows_test.dart:22, minigames_test.dart:145, paint_undo_preview_test.dart:101-107, widget_test.dart:18, game_state_test.dart:437, game_over_screens_test.dart:27-36, sfx_player_test.dart:111, 129
+- 問題: テスト名 `pays 12 coins`(検証値は +20)、`renders five tracks`(実際は7曲で2曲は未検証)など名前・コメントが旧仕様のまま。「落ちなければOK」や `find.textContaining('10')`、非null型への `isNotNull` など何も検証しないアサートがある。「できた!」→pattern ポーリング(7回)、FlutterMemoryAllocations の定型(4回)、画面サイズ設定(4回)などが helpers.dart を使わず重複。`runtimeType.toString()` と `as dynamic` で公開クラス ShapePainter の型検査を回避。sfx_player_test は実時間 sleep で計1.6秒待つ。ペアさがしの不一致→伏せる経路、ことばづくりのゲームオーバー、サイモン全クリアなども未検証。
+- 根拠: 該当行を読んで確認。`pumpAndSettle` の使用は0件(規約どおり)。
+- 提案: 名前・コメントを現行仕様に合わせ、肯定的なアサートに置き換える。`savePaintAndWait` / `trackLive<T>` / `useScreen` などを helpers.dart に抽出し、sfx は fakeAsync にする。
+- ステータス: 対応済み(範囲縮小: テスト名・コメント4箇所、何も検証しないアサート3箇所、ShapePainter の dynamic、sfx の実時間 sleep を修正。足場の重複抽出と、未検証分岐(ペアさがしの不一致、ことばづくりのゲームオーバー、サイモン全クリア)のテスト追加は未着手)
+
+## 115. CI: アクションが可動タグ参照のみで、Pages デプロイに concurrency が無い
+- 重大度: 低
+- 種別: 設計
+- 場所: .github/workflows/ci.yml:27, 46, 60-72, 84
+- 問題: 第三者アクション `subosito/flutter-action@v2` が、署名鍵(jks / key.properties)を書き出す build-android ジョブで可動タグ参照。Pages デプロイに `concurrency` が無く、連続 push で古い実行が後から完了すると古いビルドが公開され得る。
+- 根拠: ci.yml の全 `uses:` を確認、`grep concurrency` 0件。権限のジョブ限定・environment・`--base-href /mokomon/`・PR での format/analyze/test 実行は妥当と確認。
+- 提案: 少なくとも第三者アクションはコミット SHA で固定する。`concurrency: { group: pages, cancel-in-progress: false }` を追加する。
+- ステータス: 未対応
+
+## 116. 生成アイコン(iOS 1024px)にアルファチャンネルがあり、Android は旧式アイコンのみ
+- 重大度: 低
+- 種別: 設計
+- 場所: app/tool/gen_icons.sh, app/test/render_app_icon_test.dart:62, docs/store-release.md:49
+- 問題: App Store Connect はアルファ付きの1024pxアイコンを受け付けない。Android は `mipmap-anydpi-v26`(adaptive icon)が無く、Android 8以降では旧式アイコンが縮小されて枠に入る。store-release.md はアイコンを完了扱いにしている。
+- 根拠: `sips -g hasAlpha` で 1024px アイコンが `hasAlpha: yes`。android/app/src/main/res に mipmap-anydpi-v26 無し。
+- 提案: 生成時にアルファを落とし、adaptive icon(foreground / background)も生成する。ストア提出前の対応でよい。
+- ステータス: 未対応
+
+## 117. その他ドキュメントの古い記述(store-release.md・CLAUDE.md の成果物・README 構成図)
+- 重大度: 低
+- 種別: リファクタ
+- 場所: docs/store-release.md:5, 44, CLAUDE.md:122-133, README.md:10-13, docs/ai-workflow.md:7, 51-54
+- 問題: store-release.md は「合成音は wav 化して assets に」「Flutter 移植(推定1〜2か月)」のまま(実行時合成で実装済み)。CLAUDE.md は docs/project-overview.md / domain.md / architecture.md を成果物として挙げ「無ければ先に作成」とするが3つとも存在しない。README の構成図に ci.md / tech-stack.md が無い。ai-workflow.md は「Unknown stack」で番号が 1,2,3,5。
+- 根拠: 各ファイルの存在と記述を確認。CLAUDE.md と ai-workflow.md は agent-ready の生成物。
+- 提案: store-release.md と README を現状に合わせる。存在しない成果物は作るか「該当なし」と明記する。生成物は `npx agent-ready update` で直す。
+- ステータス: 対応済み(範囲縮小: store-release.md と README の構成図を修正。CLAUDE.md が挙げる存在しない成果物と ai-workflow.md は agent-ready の生成物のため未着手)
+
+## 118. 描画ホットパスの再計算(スタンプの TextPainter・体形パスの合成)— 計測上は小さい
+- 重大度: 低
+- 種別: 設計
+- 場所: app/lib/screens/paint_screen.dart:767-774, app/lib/screens/trace_screen.dart:169, app/lib/widgets/creature_painter.dart:77-79, app/lib/widgets/creature_bodies.dart:146
+- 問題: おえかきはスタンプ1個ごとに毎フレーム `TextPainter(...)..layout()` を作り dispose しない(キャンバスとプレビューの両方から呼ばれる)。なぞってかこうは paint のたびに `traceTargets(count: 60)` を再計算する。`bodySpecFor` は毎フレーム `Path.combine` を最大17回やり直し、lib 全体に `RepaintBoundary` が無い。
+- 根拠: bodySpecFor はホスト機 JIT で計測: 最重の種族で1回 213µs(1フレーム16.6ms に対して小)。TextPainter 側は未計測。低スペック Android の実測は無し。
+- 提案: 今すぐの対応は不要。問題が出たら計測のうえ、絵文字ごとの TextPainter キャッシュ、`(species, stage, equipHead)` のメモ化、`RepaintBoundary` を検討する。
+- ステータス: 未対応
+
+## 未確認メモ(2026-12-01、指摘には数えない)
+
+再現・裏取りができなかった疑い。対応する場合は先に再現を試みる。
+
+- `continueGame()`(app/lib/screens/mistake_game_over.dart:27)に `if (!gameOver) return` が無く、同一フレームに2タップ届けば「つづける」を二重に払う可能性がある。
+- おえかきの `_clear()` / `_onPanStart()` は `_filling` だけ見て `_saving` を見ないため、保存の await 中(数十ms)に全消しすると消したはずの絵が保存され得る。
+- `_commit()` は操作ごとに名簿の全個体の base64 模様を含む全状態を jsonEncode する。名簿が増えると重くなり得る(未計測)。
+- `loadCode` は名簿に触れない。既存端末で復元すると名簿は残り現在の子だけ置き換わる。docs/game-design.md §12 の「復元時はリセット」が名簿まで指すのか不明。
+- あいことばのビット列に負数を入れると全ずかん・全アイテム解放になる(チェックサムは自作可能なのでチート対策は元々スコープ外と判断)。
+- 高さの低い Web ビューポート(約550px)ではペアさがしの最下段が約30px切れる計算になる(実機未確認)。
+- `collection_flows_test.dart:412` と `minigame_screens_test.dart:77, 79` の `warnIfMissed: false` は、タップが届いていなくても通る構造の可能性がある。
