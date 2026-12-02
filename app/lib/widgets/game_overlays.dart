@@ -96,23 +96,35 @@ class GameStartOverlay extends StatelessWidget {
   }
 }
 
-/// ミニゲーム終了オーバーレイ。
+/// ミニゲーム終了オーバーレイ。ボタンを押すとミニゲーム画面ごと閉じて
+/// ホームへ戻る(全画面で同じ動作のため、閉じ方は引数に取らない)。
 class GameEndOverlay extends StatelessWidget {
   final String emoji;
   final String result;
-  final VoidCallback onDone;
 
   /// 閉じるボタンのラベル。報酬ゼロの「ざんねん」系メッセージでは
-  /// 「やったー!」が不自然なため、画面側で励まし文言に差し替えられる。
+  /// 「やったー!」が不自然なため、励まし文言に差し替える
+  /// ([GameEndOverlay.reward] が自動で行う)。
   final String buttonLabel;
 
   const GameEndOverlay({
     super.key,
     required this.emoji,
     required this.result,
-    required this.onDone,
     this.buttonLabel = 'やったー!',
   });
+
+  /// 報酬ゼロで終わりうるゲーム(反射系・記憶系)用。[reward] が 0 なら
+  /// [zeroEmoji] と「ざんねん」文言・励ましボタンに切り替える。文言を
+  /// 画面ごとにコピペさせないための入口(docs/review-findings.md #73)。
+  const GameEndOverlay.reward({
+    super.key,
+    required int reward,
+    required String emoji,
+    required String zeroEmoji,
+  }) : emoji = reward > 0 ? emoji : zeroEmoji,
+       result = reward > 0 ? '+$reward コイン げっと!' : 'ざんねん! また ちょうせんしてね',
+       buttonLabel = reward > 0 ? 'やったー!' : 'つぎは がんばる!';
 
   @override
   Widget build(BuildContext context) {
@@ -120,16 +132,24 @@ class GameEndOverlay extends StatelessWidget {
       children: [
         Text(emoji, style: const TextStyle(fontSize: 56)),
         const SizedBox(height: 10),
-        Text(
-          result,
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            color: inkColor,
+        // 長い結果文は狭い端末で折り返す。左端に張り付かないよう中央寄せ+余白(#97)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            result,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: inkColor,
+            ),
           ),
         ),
         const SizedBox(height: 16),
-        StartButton(label: buttonLabel, onPressed: onDone),
+        StartButton(
+          label: buttonLabel,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }
@@ -312,14 +332,12 @@ class RoundProgressDots extends StatelessWidget {
   final int total;
   final int current;
   final double size;
-  final Color color;
   final Color trackColor;
   const RoundProgressDots({
     super.key,
     required this.total,
     required this.current,
     this.size = 14,
-    this.color = accentGreen,
     this.trackColor = const Color(0xFFDFE3EF),
   });
 
@@ -335,7 +353,7 @@ class RoundProgressDots extends StatelessWidget {
             margin: EdgeInsets.symmetric(horizontal: size >= 14 ? 4 : 3),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: i < current ? color : trackColor,
+              color: i < current ? accentGreen : trackColor,
             ),
           ),
       ],

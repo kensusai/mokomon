@@ -50,4 +50,23 @@ void main() {
     expect(find.text('つぎは がんばる!'), findsOneWidget);
     expect(c.state.coins, 10);
   });
+
+  testWidgets('rhythm: no "get ready" text after the last beat (#102)', (
+    tester,
+  ) async {
+    final c = stage1Controller();
+    final game = RhythmGame(rng: Random(2));
+    await pumpScreen(tester, RhythmScreen(controller: c, game: game));
+    expect(find.text('じゅんび…'), findsOneWidget); // 開始前は出る
+
+    await tester.pump(const Duration(milliseconds: 800));
+    for (var i = 0; i < rhythmBeats; i++) {
+      await tester.pump(Duration(milliseconds: RhythmGame.intervalMsAt(i)));
+    }
+    // 最後のビートが終わって結果表示を待つ500msの間
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(game.finished, isTrue);
+    expect(find.text('じゅんび…'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 600));
+  });
 }

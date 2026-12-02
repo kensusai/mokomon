@@ -8,7 +8,9 @@ import '../widgets/minigame_scaffold.dart';
 import '../widgets/ui_kit.dart';
 import 'timer_bag.dart';
 
-enum _Phase { ready, playing, ended }
+/// ready=開始前 / playing=ビート進行中 / finishing=最後のビート後の間 /
+/// ended=結果表示。
+enum _Phase { ready, playing, finishing, ended }
 
 const _padColors = [
   Color(0xFFFF6EA6), // ピンク
@@ -66,7 +68,8 @@ class _RhythmScreenState extends State<RhythmScreen>
   }
 
   void _finish() {
-    setState(() => _phase = _Phase.ready);
+    // ready を使い回すと、終わった後に開始前の「じゅんび…」が出る(#102)
+    setState(() => _phase = _Phase.finishing);
     later(const Duration(milliseconds: 500), () {
       widget.controller.finishMinigame(_game.reward);
       setState(() => _phase = _Phase.ended);
@@ -100,13 +103,10 @@ class _RhythmScreenState extends State<RhythmScreen>
       bottomColor: const Color(0xFFE3F6FF),
       overlays: [
         if (_phase == _Phase.ended)
-          GameEndOverlay(
-            emoji: _game.reward > 0 ? '🎵' : '🙈',
-            result: _game.reward > 0
-                ? '+${_game.reward} コイン げっと!'
-                : 'ざんねん! また ちょうせんしてね',
-            buttonLabel: _game.reward > 0 ? 'やったー!' : 'つぎは がんばる!',
-            onDone: () => Navigator.of(context).pop(),
+          GameEndOverlay.reward(
+            reward: _game.reward,
+            emoji: '🎵',
+            zeroEmoji: '🙈',
           ),
       ],
       children: [
@@ -122,9 +122,11 @@ class _RhythmScreenState extends State<RhythmScreen>
         ),
         const SizedBox(height: 4),
         Text(
-          _phase == _Phase.ready
-              ? 'じゅんび…'
-              : (_perfect ? '★ ぴったり!' : 'ひかった パッドを タッチ!'),
+          switch (_phase) {
+            _Phase.ready => 'じゅんび…',
+            _Phase.playing => _perfect ? '★ ぴったり!' : 'ひかった パッドを タッチ!',
+            _Phase.finishing || _Phase.ended => 'おしまい!',
+          },
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,

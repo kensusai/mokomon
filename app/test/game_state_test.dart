@@ -230,7 +230,8 @@ void main() {
       expect(restored.equipFace, isNull);
     });
 
-    test('clamps out-of-range values', () {
+    // 範囲外の値のクランプは test/state_integrity_test.dart が検証する
+    test('roundtrips values at the edges of their ranges', () {
       final s = GameState()
         ..stage = 3
         ..hunger = 100
@@ -434,7 +435,10 @@ void main() {
       // SaveStore.load() の catch でセーブ全体が初期化される全損経路だった。
       final restored = GameState()..loadJson({'species': 99});
       expect(restored.species, inInclusiveRange(0, speciesList.length - 1));
-      expect(restored.currentSpecies, isNotNull); // RangeError を投げない
+      expect(
+        () => restored.currentSpecies,
+        returnsNormally,
+      ); // RangeError を投げない
       restored.loadJson({'species': -1});
       expect(restored.species, inInclusiveRange(0, speciesList.length - 1));
     });

@@ -88,9 +88,9 @@ void main() {
     expect(bgm.playedBytes.last, synth.wavFor(SfxPlayer.bgmTracks[0]));
   });
 
-  test(
+  testWidgets(
     'clearing during a non-loop override lets the tune finish (bug #50)',
-    () async {
+    (tester) async {
       // docs/review-findings.md #50: 勝利曲(非ループ)の再生中に画面から
       // 戻っても曲を切らず、曲側のタイマーがホームBGMへ戻す。
       soundOn = true;
@@ -98,7 +98,7 @@ void main() {
       await player.startBgm();
       final bgm = rec.players.single;
 
-      // 実時間で待てるよう短い音源で代用(タイマーは duration+300ms)
+      // タイマーは duration+300ms。testWidgets の仮想時間で進める
       await player.playOverrideBgm(Sfx.tap, loop: false);
       await player.clearOverrideBgm(); // 「もどる」相当
       expect(
@@ -108,16 +108,16 @@ void main() {
       );
 
       // 曲が終わればタイマーが選択中トラックへ戻す
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      await tester.pump(const Duration(milliseconds: 900));
       expect(bgm.playedBytes.last, synth.wavFor(SfxPlayer.bgmTracks[0]));
     },
   );
 
-  test(
+  testWidgets(
     'a jingle ducks the bgm and resumes it after the jingle ends (#54)',
-    () async {
+    (tester) async {
       // docs/review-findings.md #54: playJingle → pause → durationFor+250ms 後に
-      // syncBgm で復帰する経路。実時間で待てるよう短い音源で代用。
+      // syncBgm で復帰する経路。testWidgets の仮想時間で進める。
       soundOn = true;
       final player = build();
       await player.startBgm();
@@ -126,7 +126,7 @@ void main() {
       await player.playJingle(Sfx.tap);
       expect(bgm.calls.last, 'pause', reason: 'ジングル中はBGMを止める');
 
-      await Future<void>.delayed(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(bgm.calls.last, 'resume', reason: 'ジングル後にBGMを再開する');
     },
   );
@@ -168,8 +168,65 @@ void main() {
     await player.syncBgm(suspend: true); // バックグラウンドへ
     expect(bgm.calls.last, 'pause');
 
-    await player.syncBgm(); // 復帰
+    await player.syncBgm(suspend: false); // 復帰(main.dart のライフサイクル通知)
     expect(bgm.calls.last, 'resume');
     expect(bgm.calls.where((c) => c == 'play').length, plays); // 頭出ししない
+  });
+
+  // ここから下はタイマーを仮想時間で進めるため testWidgets を使う。
+  testWidgets('a jingle ending while suspended does not resume the bgm (#78)', (
+    tester,
+  ) async {
+    soundOn = true;
+    final player = build();
+    await player.startBgm();
+    final bgm = rec.players.single;
+    await player.playJingle(Sfx.rewardJingle);
+    await player.syncBgm(suspend: true); // バックグラウンド/カットシーン
+    await tester.pump(const Duration(seconds: 5)); // ダック復帰タイマーが発火
+    expect(bgm.calls, isNot(contains('resume')));
+    expect(bgm.calls.last, 'pause');
+
+    await player.syncBgm(suspend: false); // 復帰
+    expect(bgm.calls.last, 'resume');
+  });
+
+  testWidgets(
+    'a one-shot tune ending while suspended does not start the bgm (#78)',
+    (tester) async {
+      soundOn = true;
+      final player = build();
+      await player.startBgm();
+      final bgm = rec.players.single;
+      await player.playOverrideBgm(Sfx.victoryTune, loop: false);
+      await player.syncBgm(suspend: true);
+      final playsBefore = bgm.calls.where((c) => c == 'play').length;
+      await tester.pump(const Duration(seconds: 15)); // 自動復帰タイマーが発火
+      expect(bgm.calls.where((c) => c == 'play').length, playsBefore);
+
+      await player.syncBgm(suspend: false);
+      expect(bgm.playedBytes.last, synth.wavFor(SfxPlayer.bgmTracks[0]));
+    },
+  );
+
+  testWidgets('a failed one-shot tune does not latch as the bgm (#96)', (
+    tester,
+  ) async {
+    soundOn = true;
+    final player = build();
+    await player.startBgm();
+    final bgm = rec.players.single;
+    bgm.throwOnPlay = true;
+    await player.playOverrideBgm(Sfx.victoryTune, loop: false);
+    bgm.throwOnPlay = false;
+
+    await player.syncBgm(); // 次の同期(ミュート解除・復帰など)
+    expect(bgm.playedBytes.last, synth.wavFor(SfxPlayer.bgmTracks[0]));
+    await tester.pump(const Duration(seconds: 15));
+  });
+
+  test('home bgm loops on the beat grid (#103)', () {
+    // 8小節×4拍×0.6秒。末尾が休符でも、ループの継ぎ目が前に詰まらないこと。
+    expect(synth.durationFor(Sfx.bgm).inMilliseconds, closeTo(19200, 1));
   });
 }

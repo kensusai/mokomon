@@ -61,7 +61,7 @@ class _RenameDialogBodyState extends State<_RenameDialogBody> {
             contentPadding: const EdgeInsets.all(12),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE3E6F0), width: 3),
+              borderSide: const BorderSide(color: borderGray, width: 3),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),

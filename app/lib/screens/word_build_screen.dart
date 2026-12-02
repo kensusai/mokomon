@@ -70,11 +70,7 @@ class _WordBuildScreenState extends State<WordBuildScreen>
       bottomColor: const Color(0xFFFFF3E0),
       overlays: [
         if (_ended)
-          GameEndOverlay(
-            emoji: '💬',
-            result: 'ぜんぶ できた! +${_game.reward} コイン!',
-            onDone: () => Navigator.of(context).pop(),
-          ),
+          GameEndOverlay(emoji: '💬', result: 'ぜんぶ できた! +${_game.reward} コイン!'),
         if (gameOver) buildGameOverOverlay(context),
       ],
       children: [
@@ -129,10 +125,10 @@ class _WordBuildScreenState extends State<WordBuildScreen>
       opacity: used ? 0.25 : 1,
       child: Material(
         key: ValueKey('word-$i'),
-        color: used ? const Color(0xFFEAFAF1) : Colors.white,
+        color: used ? ownedTint : Colors.white,
         borderRadius: BorderRadius.circular(18),
         elevation: 3,
-        shadowColor: const Color(0x1F3A3F52),
+        shadowColor: shadowInk,
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: () => _tap(i),

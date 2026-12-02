@@ -182,8 +182,11 @@ class GameState {
   bool _inProgress(int i) => i == species || roster.any((r) => r.species == i);
 
   /// 金のたまご(通常種3体キングで最優先)が控えているか。
+  /// ぴかを育成中・名簿で待たせている間は届かない(ぴかがキングになるまで
+  /// たまごのたびにぴかが増え続けてしまうため。docs/review-findings.md #77)。
   bool get _goldenEggPending =>
       !collection[secretSpeciesIndex] &&
+      !_inProgress(secretSpeciesIndex) &&
       _normalSpecies.where((i) => collection[i]).length >= 3;
 
   /// 未入手で手元(いまの子・名簿)にもいない、抽選できる通常種。
@@ -192,19 +195,21 @@ class GameState {
 
   /// あたらしいたまごの前に「どの子と おわかれする?」が必要か
   /// (未入手の通常種も金のたまごも残っていない)。docs/game-design.md §4。
-  bool get needsFarewell => !_goldenEggPending && _drawableUnowned.isEmpty;
+  /// おわかれする相手がいない(名簿が空)ときは不要 — 選択肢の無い画面で
+  /// 詰まないよう、[nextEggSpecies] の全種族抽選に任せる(#93)。
+  bool get needsFarewell =>
+      !_goldenEggPending && _drawableUnowned.isEmpty && roster.isNotEmpty;
 
   /// 新しいたまごの種族を決める。docs/game-design.md §4。
   int nextEggSpecies(Random rng) {
     if (_goldenEggPending) return secretSpeciesIndex; // 金のたまご(最優先)
     // いまの子と、名簿で続きを待っている子の種族はなるべく引かない
     // (名簿が個体別になったので消える事故はないが、種族のばらつきを優先)。
-    bool inProgress(int i) => _inProgress(i);
     final unowned = _drawableUnowned;
     if (unowned.isNotEmpty) return unowned[rng.nextInt(unowned.length)];
     final pool = [
       for (var i = 0; i < speciesList.length; i++)
-        if (!inProgress(i)) i,
+        if (!_inProgress(i)) i,
     ];
     // 全種族が育成中/名簿という極端な状況では現在種以外から選ぶ
     final candidates = pool.isNotEmpty
@@ -224,8 +229,10 @@ class GameState {
       0.0,
       (DateTime.now().millisecondsSinceEpoch - lastSavedMs) / 60000.0,
     );
-    hunger = max(15, hunger - min(50, mins / 3)).clamp(0, 100).toDouble();
-    happy = max(20, happy - min(40, mins / 4)).clamp(0, 100).toDouble();
+    // 下限(15/20)は「ここまでしか下げない」であって「ここまで戻す」ではない。
+    // 起動中の減衰で下限未満になった値を、再起動だけで回復させない(#94)。
+    hunger = min(hunger, max(15.0, hunger - min(50, mins / 3))).clamp(0, 100);
+    happy = min(happy, max(20.0, happy - min(40, mins / 4))).clamp(0, 100);
   }
 
   // ---------- 直列化(保存自体は data/save_store.dart) ----------
@@ -389,6 +396,14 @@ class GameState {
       final version = int.parse(f[0]);
       if (f.length < 11 || (version != 1 && version != 2)) return false;
       final a = [for (final x in f.take(7)) int.parse(x)];
+      // ビット列は makeCode と同じ理由で BigInt として読む。int.parse だと
+      // Web では 2^53 超で精度が落ち、ビット演算は32bitに切り詰められる。
+      final colBits = BigInt.parse(f[7]);
+      final ownBits = BigInt.parse(f[8]);
+      final eqH = int.parse(f[9]);
+      final eqF = int.parse(f[10]);
+      // ここから下は例外を投げない。パースを全部済ませてから代入することで、
+      // 失敗したコードが状態を途中まで書き換えるのを防ぐ(#75)。
       stage = a[1].clamp(0, kingStage);
       if (version == 1 && stage == 3) stage = kingStage; // 旧キングを維持
       xp = max(0, a[2]).toDouble();
@@ -396,10 +411,6 @@ class GameState {
       hunger = a[4].clamp(0, 100).toDouble();
       happy = a[5].clamp(0, 100).toDouble();
       species = a[6].clamp(0, speciesList.length - 1);
-      // ビット列は makeCode と同じ理由で BigInt として読む。int.parse だと
-      // Web では 2^53 超で精度が落ち、ビット演算は32bitに切り詰められる。
-      final colBits = BigInt.parse(f[7]);
-      final ownBits = BigInt.parse(f[8]);
       collection = List.generate(
         speciesList.length,
         (i) => (colBits >> i).isOdd,
@@ -408,8 +419,6 @@ class GameState {
         for (var i = 0; i < shopItems.length; i++)
           if ((ownBits >> i).isOdd) shopItems[i].key,
       };
-      final eqH = int.parse(f[9]);
-      final eqF = int.parse(f[10]);
       equipHead =
           (eqH >= 0 &&
               eqH < shopItems.length &&

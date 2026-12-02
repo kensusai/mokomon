@@ -103,13 +103,10 @@ class _StopScreenState extends State<StopScreen>
       bottomColor: const Color(0xFFE8F1FF),
       overlays: [
         if (_phase == _StopPhase.ended)
-          GameEndOverlay(
-            emoji: _game.reward > 0 ? '🎯' : '🐢',
-            result: _game.reward > 0
-                ? '+${_game.reward} コイン げっと!'
-                : 'ざんねん! また ちょうせんしてね',
-            buttonLabel: _game.reward > 0 ? 'やったー!' : 'つぎは がんばる!',
-            onDone: () => Navigator.of(context).pop(),
+          GameEndOverlay.reward(
+            reward: _game.reward,
+            emoji: '🎯',
+            zeroEmoji: '🐢',
           ),
       ],
       children: [

@@ -99,16 +99,16 @@ mixin RoundGuessScreenMixin<T extends StatefulWidget>
   }
 
   /// 終了([ended])とゲームオーバーの標準オーバーレイ。
+  /// [result] を省くと標準の「ぜんぶ せいかい! +N コイン!」になる。
   List<Widget> buildRoundGuessOverlays(
     BuildContext context, {
     required String emoji,
-    required String result,
+    String? result,
   }) => [
     if (ended)
       GameEndOverlay(
         emoji: emoji,
-        result: result,
-        onDone: () => Navigator.of(context).pop(),
+        result: result ?? 'ぜんぶ せいかい! +${game.reward} コイン!',
       ),
     if (gameOver) buildGameOverOverlay(context),
   ];

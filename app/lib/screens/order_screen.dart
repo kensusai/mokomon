@@ -65,11 +65,7 @@ class _OrderScreenState extends State<OrderScreen>
       bottomColor: const Color(0xFFE3F0FF),
       overlays: [
         if (_ended)
-          GameEndOverlay(
-            emoji: '🏆',
-            result: 'ぜんぶ おせた! +$_coins コイン!',
-            onDone: () => Navigator.of(context).pop(),
-          ),
+          GameEndOverlay(emoji: '🏆', result: 'ぜんぶ おせた! +$_coins コイン!'),
         if (gameOver) buildGameOverOverlay(context),
       ],
       children: [
@@ -110,10 +106,10 @@ class _OrderScreenState extends State<OrderScreen>
       opacity: done ? 0.25 : 1,
       child: Material(
         key: ValueKey('order-$i'),
-        color: done ? const Color(0xFFEAFAF1) : Colors.white,
+        color: done ? ownedTint : Colors.white,
         borderRadius: BorderRadius.circular(20),
         elevation: 3,
-        shadowColor: const Color(0x1F3A3F52),
+        shadowColor: shadowInk,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: () => _tap(i),

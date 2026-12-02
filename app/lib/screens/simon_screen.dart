@@ -87,7 +87,11 @@ class _SimonScreenState extends State<SimonScreen>
   void _tapPad(int pad) {
     if (_phase != _Phase.input) return;
     setState(() => _lit = pad);
-    _after(220, () => setState(() => _lit = null));
+    // 自分が点けたパッドだけ消す。続けて別のパッドを押した時に、前の
+    // タップの消灯タイマーが新しい点灯を早く消してしまうため(#102)
+    _after(220, () {
+      if (_lit == pad) setState(() => _lit = null);
+    });
     switch (_game.input(pad)) {
       case SimonInput.progress:
         widget.controller.sfx.play(Sfx.tap);
@@ -126,13 +130,10 @@ class _SimonScreenState extends State<SimonScreen>
       bottomColor: const Color(0xFFE3F6FF),
       overlays: [
         if (_phase == _Phase.ended)
-          GameEndOverlay(
-            emoji: _game.reward > 0 ? (_game.reversed ? '🔁' : '💡') : '🙈',
-            result: _game.reward > 0
-                ? '+${_game.reward} コイン げっと!'
-                : 'ざんねん! また ちょうせんしてね',
-            buttonLabel: _game.reward > 0 ? 'やったー!' : 'つぎは がんばる!',
-            onDone: () => Navigator.of(context).pop(),
+          GameEndOverlay.reward(
+            reward: _game.reward,
+            emoji: _game.reversed ? '🔁' : '💡',
+            zeroEmoji: '🙈',
           ),
       ],
       children: [

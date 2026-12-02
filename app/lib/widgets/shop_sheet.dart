@@ -181,39 +181,28 @@ class _BgCell extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(16),
           ),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Opacity(
             opacity: poor ? 0.55 : 1,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  index == null ? '🎲' : theme.emoji,
-                  style: const TextStyle(fontSize: 24),
-                ),
-                const SizedBox(height: 3),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
+            child: ShrinkToFit(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    index == null ? '🎲' : theme.emoji,
+                    style: const TextStyle(fontSize: 24),
                   ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    index == null
-                        ? 'おまかせ'
-                        : (owned
-                              ? theme.name
-                              : '${theme.name} 🪙${theme.cost}'),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: inkColor,
-                    ),
-                  ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  // なまえと ねだんは別の行にして、それぞれ1行に収める。
+                  // 1つの文字列だと長い名前が3〜4行に折り返してはみ出す(#80)
+                  _bgLabel(index == null ? 'おまかせ' : theme.name),
+                  if (!owned) ...[
+                    const SizedBox(height: 2),
+                    _bgLabel('🪙${theme.cost}'),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -221,6 +210,27 @@ class _BgCell extends StatelessWidget {
     );
   }
 }
+
+/// はいけいセルの白いピル(なまえ/ねだん)。セル幅を超える分は縮める。
+Widget _bgLabel(String text) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+  decoration: BoxDecoration(
+    color: Colors.white.withValues(alpha: 0.85),
+    borderRadius: BorderRadius.circular(999),
+  ),
+  child: FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      text,
+      maxLines: 1,
+      style: const TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        color: inkColor,
+      ),
+    ),
+  ),
+);
 
 class _ShopCell extends StatelessWidget {
   final ShopItem item;
@@ -236,7 +246,7 @@ class _ShopCell extends StatelessWidget {
     final poor = !owned && s.coins < item.cost;
 
     return Material(
-      color: equipped ? const Color(0xFFEAFAF1) : const Color(0xFFF4F6FB),
+      color: equipped ? ownedTint : const Color(0xFFF4F6FB),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: equipped
@@ -258,50 +268,54 @@ class _ShopCell extends StatelessWidget {
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(item.emoji, style: const TextStyle(fontSize: 26)),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  item.name,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: inkColor,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x143A3F52),
-                      blurRadius: 6,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  owned ? (equipped ? 'きてる✓' : 'きる') : '🪙${item.cost}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: poor ? const Color(0xFFD05555) : inkColor,
-                  ),
-                ),
-              ),
-            ],
+          child: Center(
+            child: ShrinkToFit(child: _content(owned, equipped, poor)),
           ),
         ),
       ),
     );
   }
+
+  Widget _content(bool owned, bool equipped, bool poor) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(item.emoji, style: const TextStyle(fontSize: 26)),
+      const SizedBox(height: 2),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          item.name,
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            color: inkColor,
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x143A3F52),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          owned ? (equipped ? 'きてる✓' : 'きる') : '🪙${item.cost}',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: poor ? const Color(0xFFD05555) : inkColor,
+          ),
+        ),
+      ),
+    ],
+  );
 }

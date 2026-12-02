@@ -66,7 +66,7 @@ void main() {
     expect(c.state.coins, 10);
   });
 
-  testWidgets('memory: finding all pairs pays 12 coins', (tester) async {
+  testWidgets('memory: finding all pairs pays 20 coins', (tester) async {
     final c = stage1Controller();
     final game = MemoryGame(rng: Random(3));
     await pumpScreen(tester, MemoryScreen(controller: c, game: game));

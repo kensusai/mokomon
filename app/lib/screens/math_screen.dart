@@ -40,11 +40,7 @@ class _MathScreenState extends State<MathScreen>
       title: '➕ けいさんタッチ',
       topColor: const Color(0xFFE8F1FF),
       bottomColor: const Color(0xFFFFF0F5),
-      overlays: buildRoundGuessOverlays(
-        context,
-        emoji: '➕',
-        result: 'ぜんぶ せいかい! +${_game.reward} コイン!',
-      ),
+      overlays: buildRoundGuessOverlays(context, emoji: '➕'),
       children: [
         const SizedBox(height: 6),
         const Text(

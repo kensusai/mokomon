@@ -17,17 +17,17 @@ class SaveStore {
   /// 保存データから復元し、オフライン減衰を適用する。
   /// データが無い/壊れている場合は初期状態を返す。
   Future<GameState> load() async {
-    final state = GameState();
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_prefsKey);
-    if (raw != null) {
-      try {
-        state.loadJson(jsonDecode(raw) as Map<String, dynamic>);
-        state.applyOfflineDecay();
-      } catch (_) {
-        /* 壊れたデータは初期状態で継続 */
-      }
+    if (raw == null) return GameState();
+    try {
+      return GameState()
+        ..loadJson(jsonDecode(raw) as Map<String, dynamic>)
+        ..applyOfflineDecay();
+    } catch (_) {
+      // loadJson は読めたところまで書き換えてから投げるので、半端な状態を
+      // 返さず作り直す(返すと次の保存で元データを上書きしてしまう。#76)。
+      return GameState();
     }
-    return state;
   }
 }
