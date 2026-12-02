@@ -32,7 +32,9 @@ class _TraceScreenState extends State<TraceScreen>
         ...traceShapeKeys,
       ]..shuffle(Random())).take(traceShapesPerSession).toList();
   var _shapeIndex = 0;
-  final _strokePoints = <Offset>[];
+
+  /// なぞった線(1画ごとの点列)。指を置くたびに新しい画を始める。
+  final _strokes = <List<Offset>>[];
   final _starsEarned = <int>[];
   var _coins = 0;
   var _ended = false;
@@ -41,7 +43,10 @@ class _TraceScreenState extends State<TraceScreen>
   String get _currentShape => _shapes[_shapeIndex];
 
   void _judge() {
-    final coverage = traceCoverage(traceTargets(_currentShape), _strokePoints);
+    // 採点は点の集合で見るので、画の区切りは関係ない
+    final coverage = traceCoverage(traceTargets(_currentShape), [
+      for (final stroke in _strokes) ...stroke,
+    ]);
     final (stars, coins) = traceScore(coverage);
     widget.controller.sfx.play(
       stars >= 3 ? Sfx.happy : (stars == 2 ? Sfx.pop : Sfx.tap),
@@ -54,7 +59,7 @@ class _TraceScreenState extends State<TraceScreen>
     later(const Duration(milliseconds: 900), () {
       setState(() {
         _lastStars = null;
-        _strokePoints.clear();
+        _strokes.clear();
         if (_shapeIndex + 1 >= _shapes.length) {
           widget.controller.finishMinigame(_coins);
           _ended = true;
@@ -77,7 +82,6 @@ class _TraceScreenState extends State<TraceScreen>
             emoji: '🏆',
             result:
                 '${'⭐' * _starsEarned.fold(0, (a, b) => a + b)}\n+$_coins コイン!',
-            onDone: () => Navigator.of(context).pop(),
           ),
       ],
       children: [
@@ -106,15 +110,15 @@ class _TraceScreenState extends State<TraceScreen>
                   ),
                   child: GestureDetector(
                     onPanStart: (d) => setState(
-                      () => _strokePoints.add(d.localPosition * (300 / size)),
+                      () => _strokes.add([d.localPosition * (300 / size)]),
                     ),
                     onPanUpdate: (d) => setState(
-                      () => _strokePoints.add(d.localPosition * (300 / size)),
+                      () => _strokes.last.add(d.localPosition * (300 / size)),
                     ),
                     child: CustomPaint(
                       painter: _TracePainter(
                         shapeKey: _currentShape,
-                        strokePoints: _strokePoints,
+                        strokes: _strokes,
                       ),
                     ),
                   ),
@@ -134,7 +138,7 @@ class _TraceScreenState extends State<TraceScreen>
                   icon: '🧽',
                   label: 'やりなおす',
                   colors: const [Color(0xFFC3C9DD), Color(0xFFA6ADC7)],
-                  onTap: () => setState(() => _strokePoints.clear()),
+                  onTap: () => setState(_strokes.clear),
                 ),
               ),
               const SizedBox(width: 10),
@@ -144,7 +148,7 @@ class _TraceScreenState extends State<TraceScreen>
                   icon: '✨',
                   label: 'できた!',
                   colors: greenGradient,
-                  onTap: _strokePoints.isEmpty ? () {} : _judge,
+                  onTap: _strokes.isEmpty ? () {} : _judge,
                 ),
               ),
             ],
@@ -157,8 +161,8 @@ class _TraceScreenState extends State<TraceScreen>
 /// 点線ターゲット+なぞり線の描画(300x300座標系)。
 class _TracePainter extends CustomPainter {
   final String shapeKey;
-  final List<Offset> strokePoints;
-  _TracePainter({required this.shapeKey, required this.strokePoints});
+  final List<List<Offset>> strokes;
+  _TracePainter({required this.shapeKey, required this.strokes});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -172,21 +176,15 @@ class _TracePainter extends CustomPainter {
     }
 
     // なぞった線
-    if (strokePoints.length > 1) {
-      final path = Path()..moveTo(strokePoints.first.dx, strokePoints.first.dy);
-      for (final p in strokePoints.skip(1)) {
-        path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = const Color(0xFFFF6EA6)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 12
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round,
-      );
-    }
+    canvas.drawPath(
+      traceStrokesPath(strokes),
+      Paint()
+        ..color = const Color(0xFFFF6EA6)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 12
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override

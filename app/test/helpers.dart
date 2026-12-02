@@ -147,3 +147,30 @@ Future<void> drainTimers(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 5));
 }
+
+/// 実 async の処理(画像のデコード・ぬりつぶし等)の完了を、条件が真になる
+/// まで待つ(50ms×最大40回)。固定時間の待ちは負荷の高い CI で落ちるので
+/// 使わない(docs/review-findings.md #44, #91)。
+Future<void> waitFor(WidgetTester tester, bool Function() cond) async {
+  for (var i = 0; i < 40 && !cond(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+  }
+}
+
+/// おえかきの「もどす」が押せる状態か。ぬりつぶしは完了時に「もどす」用の
+/// 世代を積むので、最初のぬりつぶしの完了待ちに使える。
+bool paintUndoEnabled(WidgetTester tester) =>
+    tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byKey(const ValueKey('paint-undo')),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity ==
+    1;

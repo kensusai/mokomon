@@ -80,6 +80,21 @@ List<Offset> traceTargets(String key, {int count = 28}) {
   return targets;
 }
 
+/// なぞった線の描画用パス。[strokes] は1画ごとの点列で、画ごとに別の
+/// 輪郭にする(1本に繋ぐと、指を離して描き直した時に前の画の終点から
+/// 直線が引かれる。docs/review-findings.md #99)。空の画は無視する。
+Path traceStrokesPath(List<List<Offset>> strokes) {
+  final path = Path();
+  for (final stroke in strokes) {
+    if (stroke.isEmpty) continue;
+    path.moveTo(stroke.first.dx, stroke.first.dy);
+    for (final p in stroke.skip(1)) {
+      path.lineTo(p.dx, p.dy);
+    }
+  }
+  return path;
+}
+
 /// なぞりの採点: ターゲット点のうち、線が近くを通った割合。
 double traceCoverage(List<Offset> targets, List<Offset> strokePoints) {
   if (targets.isEmpty || strokePoints.isEmpty) return 0;

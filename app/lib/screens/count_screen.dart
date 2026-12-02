@@ -40,11 +40,7 @@ class _CountScreenState extends State<CountScreen>
       title: '🧮 かぞえてタッチ',
       topColor: const Color(0xFFE6F7FF),
       bottomColor: const Color(0xFFFFF3E0),
-      overlays: buildRoundGuessOverlays(
-        context,
-        emoji: '🧮',
-        result: 'ぜんぶ せいかい! +${_game.reward} コイン!',
-      ),
+      overlays: buildRoundGuessOverlays(context, emoji: '🧮'),
       children: [
         const SizedBox(height: 6),
         Text(

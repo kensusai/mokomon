@@ -38,6 +38,11 @@ class SfxPlayer {
   AudioPlayer? _bgm;
   AudioPlayer? _voice;
   var _bgmStarted = false;
+
+  /// バックグラウンド・カットシーン中は true。引数ではなく状態として持つ:
+  /// ダック復帰や一時曲の自動復帰など内部タイマー発の [syncBgm] が、止めて
+  /// いるはずのBGMを鳴らし直さないようにする(docs/review-findings.md #78)。
+  var _suspended = false;
   Timer? _duckTimer;
   Sfx? _overrideTrack; // ゲームBGM・勝利曲など一時的な差し替え
   Timer? _overrideTimer;
@@ -96,6 +101,9 @@ class SfxPlayer {
     if (_disabled) return;
     _overrideTimer?.cancel();
     _overrideTrack = track;
+    // 一時曲の開始は「いま鳴らす」という明示的な要求なので停止状態を解く
+    // (進化カットシーンは無音→リビールで勝利曲、の順に進む)。
+    _suspended = false;
     try {
       _bgm ??= _createPlayer();
       await _bgm!.stop();
@@ -121,6 +129,9 @@ class SfxPlayer {
       }
     } catch (e) {
       debugPrint('bgm failed: $e');
+      // 一発ものは自動復帰タイマーを張る前に失敗している。差し替えを残すと
+      // 次の同期で勝利曲が1回鳴ったきり無音になるので、ここで解除する(#96)。
+      if (!loop) await clearOverrideBgm();
     }
   }
 
@@ -162,12 +173,14 @@ class SfxPlayer {
   }
 
   /// ミュート設定・ライフサイクルに合わせてBGMを再生/停止する。
-  /// [suspend] はアプリのバックグラウンド時に true。
-  Future<void> syncBgm({bool suspend = false}) async {
+  /// [suspend] に true を渡すと停止状態に入り(バックグラウンド・カットシーン)、
+  /// false を渡すまで保たれる。省略時は現在の停止状態を変えない。
+  Future<void> syncBgm({bool? suspend}) async {
+    if (suspend != null) _suspended = suspend;
     final player = _bgm;
     if (_disabled || player == null) return;
     try {
-      if (!suspend && enabled()) {
+      if (!_suspended && enabled()) {
         if (_bgmStarted) {
           await player.resume();
         } else {

@@ -105,13 +105,10 @@ class _PikaScreenState extends State<PikaScreen>
       bottomColor: const Color(0xFFE8F1FF),
       overlays: [
         if (_ended)
-          GameEndOverlay(
-            emoji: _game.reward > 0 ? '🔆' : '🐢',
-            result: _game.reward > 0
-                ? '+${_game.reward} コイン げっと!'
-                : 'ざんねん! また ちょうせんしてね',
-            buttonLabel: _game.reward > 0 ? 'やったー!' : 'つぎは がんばる!',
-            onDone: () => Navigator.of(context).pop(),
+          GameEndOverlay.reward(
+            reward: _game.reward,
+            emoji: '🔆',
+            zeroEmoji: '🐢',
           ),
       ],
       children: [

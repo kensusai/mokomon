@@ -15,7 +15,7 @@ void main() {
     );
 
     // Fresh state: 10 coins, egg stage.
-    expect(find.textContaining('10'), findsWidgets);
+    expect(find.text('🪙 10'), findsOneWidget);
     expect(find.textContaining('たまご'), findsOneWidget);
   });
 }

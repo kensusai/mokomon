@@ -19,7 +19,7 @@ void main() {
   Future<GameController> boot(WidgetTester tester, [GameState? state]) =>
       bootApp(tester, state: state ?? (GameState()..stage = 1));
 
-  // 20テーマ(+おまかせ)= 5行あるのに高さが固定320pxで、4行目以降が
+  // テーマ(+おまかせ)は4列で何行にもなるのに高さが固定320pxで、4行目以降が
   // 見切れて表示されていた。スクロールも無効なので手が届かない。
   testWidgets('shop: every background cell fits inside the grid viewport', (
     tester,
@@ -279,11 +279,8 @@ void main() {
     await tester.tap(find.text('ぬりつぶし'));
     await tester.pump();
     final canvas = find.byKey(const ValueKey('paint-canvas'));
-    await tester.runAsync(() async {
-      await tester.tap(canvas); // 体の中をタップ → 全面ぬりつぶし
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await tester.pump();
+    await tester.tap(canvas); // 体の中をタップ → 全面ぬりつぶし
+    await waitFor(tester, () => paintUndoEnabled(tester));
 
     await tester.runAsync(() async {
       await tester.tap(find.text('できた!'));
@@ -318,11 +315,8 @@ void main() {
     await tester.tap(find.text('ぬりつぶし'));
     await tester.pump();
     final canvas = find.byKey(const ValueKey('paint-canvas'));
-    await tester.runAsync(() async {
-      await tester.tap(canvas);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await tester.pump();
+    await tester.tap(canvas);
+    await waitFor(tester, () => paintUndoEnabled(tester) && live.length == 1);
     expect(live.length, 1, reason: 'ぬりつぶし後は確定レイヤー(_baseImage)だけが生存する');
 
     await tester.runAsync(() async {
@@ -412,10 +406,7 @@ void main() {
     await tester.tap(find.text('ぜんぶけす'), warnIfMissed: false);
 
     // fill を完走させる
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 400)),
-    );
-    await tester.pump();
+    await waitFor(tester, () => paintUndoEnabled(tester));
 
     // fill 中の「ぜんぶけす」は無視され、保存済み pattern は消えない
     expect(c.state.pattern, isNotNull);
@@ -482,6 +473,8 @@ void main() {
       for (var i = 0; i < 2; i++) {
         await tester.runAsync(() async {
           await tester.tap(canvas);
+          // 2回目は完了を外から観測する手段が無い(1回目で「もどす」は
+          // 有効になっている)ため、ここだけ固定時間で待つ
           await Future<void>.delayed(const Duration(milliseconds: 400));
         });
         await tester.pump();

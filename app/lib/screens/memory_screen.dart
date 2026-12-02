@@ -7,6 +7,7 @@ import '../logic/game_controller.dart';
 import '../logic/minigames.dart';
 import '../widgets/game_overlays.dart';
 import '../widgets/minigame_scaffold.dart';
+import '../widgets/ui_kit.dart';
 import 'timer_bag.dart';
 
 /// ペアさがし(docs/game-design.md §5)。4×5=10ペア(こどもFBで増量)。
@@ -63,11 +64,7 @@ class _MemoryScreenState extends State<MemoryScreen>
       trailingWidth: 40,
       overlays: [
         if (_ended)
-          GameEndOverlay(
-            emoji: '🎉',
-            result: 'ぜんぶ みつけた! +$memoryReward コイン!',
-            onDone: () => Navigator.of(context).pop(),
-          ),
+          GameEndOverlay(emoji: '🎉', result: 'ぜんぶ みつけた! +$memoryReward コイン!'),
       ],
       children: [
         Expanded(
@@ -161,11 +158,7 @@ class _MemoryCard extends StatelessWidget {
             ),
       color: front ? Colors.white : null,
       boxShadow: const [
-        BoxShadow(
-          color: Color(0x1F3A3F52),
-          blurRadius: 12,
-          offset: Offset(0, 4),
-        ),
+        BoxShadow(color: shadowInk, blurRadius: 12, offset: Offset(0, 4)),
       ],
     ),
     alignment: Alignment.center,

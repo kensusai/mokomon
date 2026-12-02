@@ -40,11 +40,7 @@ class _StroopScreenState extends State<StroopScreen>
       title: '🌈 いろタッチ',
       topColor: const Color(0xFFFFF3E0),
       bottomColor: const Color(0xFFE8F6EF),
-      overlays: buildRoundGuessOverlays(
-        context,
-        emoji: '🌈',
-        result: 'ぜんぶ せいかい! +${_game.reward} コイン!',
-      ),
+      overlays: buildRoundGuessOverlays(context, emoji: '🌈'),
       children: [
         const SizedBox(height: 6),
         const Text(

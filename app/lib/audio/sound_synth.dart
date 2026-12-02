@@ -444,6 +444,11 @@ List<_Tone> _song({
       ),
     );
   }
+  // WAV の長さは「最後に鳴る音の終わり」で決まるので、無音の1音を置いて
+  // ループ長を拍グリッドちょうどに揃える。これが無いと末尾の休符や音の
+  // 切れ目のぶんだけ継ぎ目が前に詰まる(docs/review-findings.md #103)。
+  final loopSec = max(melody.length * melodyBeat, bass.length * bassBeat);
+  tones.add(_Tone(0, 0, _Wave.sine, 0, loopSec - _renderTailSec));
   return tones;
 }
 
@@ -571,6 +576,9 @@ List<_Tone> _bgmTones() {
 }
 
 const _sampleRate = 22050;
+
+/// 各音の終わりに足す余韻(秒)。[SoundSynth._render] が WAV 長の計算に使う。
+const _renderTailSec = 0.03;
 
 /// 種族ごとの「声の高さ」(Hz)。しゃべり声はこれを基準に合成する。
 ///
@@ -732,7 +740,7 @@ class SoundSynth {
   Uint8List _render(List<_Tone> tones) {
     var totalSec = 0.0;
     for (final t in tones) {
-      totalSec = max(totalSec, t.delay + t.dur + 0.03);
+      totalSec = max(totalSec, t.delay + t.dur + _renderTailSec);
     }
     final n = (totalSec * _sampleRate).ceil();
     final mix = Float64List(n);

@@ -346,6 +346,9 @@ class _PaintScreenState extends State<PaintScreen> {
     // fill 完了時の _ops.clear()/_setBaseImage() に巻き戻されて
     // 「消したはずの絵が復活」するのを防ぐ(docs/review-findings.md #47)
     if (_filling) return;
+    // 空のキャンバスでは何もしない。連打のたびに空の世代を積むと、
+    // 「もどす」の履歴(4世代)から本物の絵が押し出されて戻せなくなる(#81)
+    if (_baseImage == null && _ops.isEmpty) return;
     // うっかり全消しは「もどす」で救済できる(保存済みデータは消えるが、
     // 復元してもう一度「できた!」すれば再保存される)
     setState(_pushUndoSnapshot);
@@ -495,11 +498,7 @@ class _PaintScreenState extends State<PaintScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(28),
         boxShadow: const [
-          BoxShadow(
-            color: Color(0x1F3A3F52),
-            blurRadius: 24,
-            offset: Offset(0, 10),
-          ),
+          BoxShadow(color: shadowInk, blurRadius: 24, offset: Offset(0, 10)),
         ],
       ),
       child: SizedBox(
@@ -511,7 +510,10 @@ class _PaintScreenState extends State<PaintScreen> {
               _onPanStart(_toBodyCoords(d.localPosition, canvasSize)),
           onPanUpdate: (d) =>
               _onPanUpdate(_toBodyCoords(d.localPosition, canvasSize)),
-          onTapDown: (d) =>
+          // 単発タップ(点・スタンプ・バケツ)は指を離した時に確定する。
+          // onTapDown だと「少し押してからなぞる」で pan と両方発火し、
+          // 同じ位置に操作が2つ積まれる(#98)
+          onTapUp: (d) =>
               _onPanStart(_toBodyCoords(d.localPosition, canvasSize)),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
@@ -541,7 +543,7 @@ class _PaintScreenState extends State<PaintScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFEAFAF1) : Colors.white,
+            color: selected ? ownedTint : Colors.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? accentGreen : Colors.white,
@@ -652,7 +654,7 @@ class _PaintScreenState extends State<PaintScreen> {
                   const BoxShadow(color: inkColor, spreadRadius: 3)
                 else
                   const BoxShadow(
-                    color: Color(0x1F3A3F52),
+                    color: shadowInk,
                     blurRadius: 8,
                     offset: Offset(0, 3),
                   ),
@@ -704,7 +706,7 @@ class _PaintScreenState extends State<PaintScreen> {
                     const BoxShadow(color: inkColor, spreadRadius: 3)
                   else
                     const BoxShadow(
-                      color: Color(0x1F3A3F52),
+                      color: shadowInk,
                       blurRadius: 10,
                       offset: Offset(0, 3),
                     ),

@@ -90,6 +90,8 @@ class _EvolutionScreenState extends State<_EvolutionScreen>
   @override
   void dispose() {
     widget.controller.sfx.clearOverrideBgm(); // ホームBGMへ
+    // リビール前に閉じられた場合も、カットシーン用の停止を残さない
+    widget.controller.sfx.syncBgm(suspend: false);
     for (final t in _timers) {
       t.cancel();
     }
@@ -113,6 +115,12 @@ class _EvolutionScreenState extends State<_EvolutionScreen>
     final size = MediaQuery.sizeOf(context);
     final creatureSize = min(size.width * 0.6, 270.0);
 
+    // リビール(=進化の確定)までは戻るボタンで抜けさせない。抜けると
+    // applyEvolution が呼ばれないまま演出だけ終わる(#95)。
+    return PopScope(canPop: _revealed, child: _body(s, creatureSize));
+  }
+
+  Widget _body(GameState s, double creatureSize) {
     return Scaffold(
       body: DecoratedBox(
         decoration: const BoxDecoration(
@@ -151,13 +159,22 @@ class _EvolutionScreenState extends State<_EvolutionScreen>
                   const SizedBox(height: 20),
                   SizedBox(
                     height: 36,
+                    // 長い名前は狭い端末で折り返し、高さ36の枠で2行目が
+                    // 切れる。1行のまま縮めて収める(#97)
                     child: _revealed
-                        ? Text(
-                            _text,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _text,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                           )
                         : null,

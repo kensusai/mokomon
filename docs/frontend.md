@@ -20,9 +20,7 @@
 
 ```mermaid
 graph TD
-  Home[ホーム screen-home] -->|あそぶ→選択| Catch[フルーツキャッチ]
-  Home -->|あそぶ→選択| Puzzle[おなじのどれ?]
-  Home -->|あそぶ→選択| Memory[ペアさがし]
+  Home[ホーム screen-home] -->|あそぶ→選択| Game[ミニゲーム各種 gameRegistry]
   Home -->|おえかき| Paint[おえかき]
   Home -.モーダル.-> Food[ごはん]
   Home -.モーダル.-> Shop[きせかえショップ]
@@ -32,17 +30,17 @@ graph TD
   Home -.オーバーレイ.-> Celebrate[お祝い]
 ```
 
-ミニゲーム・おえかきは `Navigator.push`(フル画面)、それ以外は `showDialog`(最大幅360px)。ゲーム/おえかきから戻ったら必ず進化チェック(`evolveCheck`)を行う。
+ミニゲーム・おえかきは `Navigator.push`(フル画面)、それ以外は `showDialog`(最大幅360px)。ゲーム/おえかき/各モーダルから戻ったら必ず進化チェック(`_checkEvolve`)を行う。進化カットシーン・おみやげ・ひとりごとは**ホームが最前面のときだけ**出す(`home_screen.dart` の `_isFront`。別画面の上に被せない。docs/review-findings.md #51, #82, #101)。
 
 ## ディレクトリ構成(クリーンアーキテクチャ)
 
 ```
 lib/
   models/    ドメイン(純Dart)。GameState・進化判定・あいことばcodec。Flutter非依存
-  data/      静的マスタ(species/foods/items)+ SaveStore(shared_preferences)
+  data/      静的マスタ(species/foods/items/backgrounds)+ SaveStore(shared_preferences)
   logic/     GameController(ChangeNotifier・全状態変更の唯一の入口)+ ミニゲーム純ロジック
   audio/     SoundSynth(WAV実行時合成)+ SfxPlayer(audioplayers)
-  screens/   home / catch / puzzle / memory / paint
+  screens/   home / paint / ミニゲーム各画面(*_screen.dart)/ game_registry(あそぶ一覧)/ 画面用 mixin(timer_bag・mistake_game_over・timed_arcade_game)
   widgets/   描画(painter)・演出(particles/confetti/evolution)・モーダル(sheet/dialog)
 ```
 
@@ -64,16 +62,22 @@ lib/
 | `CreaturePainter` / `EggPainter` | widgets/ | いきもの・たまご描画(300x300座標系) |
 | `CreatureView` | widgets/creature_view.dart | 浮遊・グロー・オーラ・タップアニメ込みの表示 |
 | `CreatureWanderer` | widgets/creature_wanderer.dart | ホームのステージ内回遊(種族ごとの軌道は logic/creature_motion.dart が計算)。たまごは固定表示 |
-| `bgDecor(themeKey)` | widgets/bg_decor.dart | 背景テーマごとの飾り(雲・月・あわ・木など)を `Positioned` のリストで返す。ホームの `Stack` に spread して使う。背景テーマを追加したら `case` を1つ足す(docs/game-design.md §13) |
+| `bgDecor(themeKey)` | widgets/bg_decor.dart | 背景テーマごとの飾り(雲・月・あわ・木など)を `Positioned` のリストで返す。ホームの `Stack` に spread して使う。背景テーマを追加したら `case` を1つ足す(docs/game-design.md §13)。足し忘れるとデバッグビルドの assert と `test/bg_decor_test.dart` が落ちる |
 | `ParticleField` | widgets/particles.dart | 絵文字パーティクル(上昇/💨ドリフト) |
 | `ConfettiBurst` | widgets/confetti.dart | 紙吹雪 |
 | `showToast` | widgets/toast.dart | 下部トースト(2.2秒) |
-| `showCelebrate` / `StartButton` | widgets/celebrate_overlay.dart | お祝いオーバーレイ・緑大ボタン |
-| `GameStartOverlay` / `GameEndOverlay` / `GameOverOverlay` / `GameCountdown` / `BackIconButton` / `GameHeaderBar` / `RoundProgressDots` | widgets/game_overlays.dart | ミニゲーム共通UI。`RoundProgressDots`(ラウンド進捗ドット)は新しいミニゲーム画面でも必ず使う。`GameHeaderBar` は通常 `MinigameScaffold` 経由で使う |
+| `showCelebrate` | widgets/celebrate_overlay.dart | お祝いオーバーレイ |
+| `StartButton` | widgets/ui_kit.dart | 緑大ボタン(オーバーレイ共通) |
+| `GameStartOverlay` / `GameEndOverlay` / `GameOverOverlay` / `GameCountdown` / `BackIconButton` / `GameHeaderBar` / `RoundProgressDots` | widgets/game_overlays.dart | ミニゲーム共通UI。`GameEndOverlay` はボタンで画面を自分で閉じる(閉じ方は渡さない)。報酬ゼロで終わりうるゲームは `GameEndOverlay.reward(reward:, emoji:, zeroEmoji:)` を使い、「ざんねん」文言を画面側に書かない(docs/review-findings.md #73)。`RoundProgressDots`(ラウンド進捗ドット)は新しいミニゲーム画面でも必ず使う。`GameHeaderBar` は通常 `MinigameScaffold` 経由で使う |
 | `MinigameScaffold(title:, topColor:, bottomColor:, children:, overlays:)` | widgets/minigame_scaffold.dart | ミニゲーム画面の外枠(縦グラデ背景+`SafeArea`+ヘッダー行)。`children` がヘッダー下の本体、`overlays` が全面に重ねるオーバーレイ。**新しいミニゲーム画面は `Scaffold` を直接書かずこれを使う**(catch/balloon/whack のアーケード系は `TimedArcadeGameMixin` 側の独自レイアウト) |
 | `MistakeGameOverMixin` / `RoundGuessScreenMixin` | screens/mistake_game_over.dart | 正誤判定つきミニゲームの「ミス上限→ゲームオーバー→コインで続行」配線と、正誤ラウンド系画面の共通配線(`ended`・`choose()`・`buildRoundGuessOverlays()`)。**新しい正誤ラウンド系画面は `with TimerBagMixin<X>, MistakeGameOverMixin<X>, RoundGuessScreenMixin<X>` で作り、`game` を返して選択肢のタップで `choose(i)` を呼ぶだけにする**(docs/review-findings.md #66) |
+| `BigActionButton` | widgets/ui_kit.dart | 絵文字+ラベル(+サブ)のグラデ大ボタン。ホームの4ボタンやミニゲームの主操作に使う(`dense:` で低い画面用に詰める) |
+| `ShrinkToFit` | widgets/ui_kit.dart | グリッドセルの中身を、セルに収まらない時だけ全体を縮めて収める。**絵文字+文字を縦に積むセルは必ずこれで包む**(セル高さは幅で決まるのに中身の高さは幅に依存しないため、狭い端末ではみ出す。docs/review-findings.md #80。`test/narrow_layout_test.dart` が幅320/360/393で固定) |
+| `shadowInk` / `borderGray` / `ownedTint` / `fieldGray` / `accentGreen` | widgets/ui_kit.dart | UI の影・枠・「所持/選択ずみ」地色のトークン。同じ値の `Color(0x…)` を画面側に書かない |
+| `showNotEnoughCoinsToast` | widgets/toast.dart | コイン不足の共通トースト(文言はここ1箇所) |
+| `TimedArcadeGameMixin` | screens/timed_arcade_game.dart | 時間制アーケード(キャッチ/ふうせん/もぐら)の Ticker・フェーズ・カウントダウン/開始/終了オーバーレイ・スコアヘッダ |
 | `ChoiceCard` | widgets/ui_kit.dart | 白い選択カード(3択ボタン・グリッドセル)。ミニゲームの選択肢は独自の Material+InkWell を書かずこれを使う(docs/review-findings.md #70) |
-| `gameRegistry` / `GameEntry` | screens/game_registry.dart, widgets/game_chooser.dart | あそぶ19種の一覧(表示+画面生成)。**ゲーム追加は registry に1行足すだけ**(選択モーダルと home の遷移が同じ定義を使う。docs/review-findings.md #69) |
+| `gameRegistry` / `GameEntry` | screens/game_registry.dart, widgets/game_chooser.dart | あそぶの全ゲーム一覧(表示+画面生成。件数は `gameRegistry.length`)。**ゲーム追加は registry に1行足すだけ**(選択モーダルと home の遷移が同じ定義を使う。docs/review-findings.md #69) |
 | `TimerBagMixin` | screens/timer_bag.dart | 遅延処理の `Timer` をまとめて持ち `dispose()` で自動キャンセルする mixin。`later(Duration, VoidCallback)` を使う(コールバックは `mounted` が false なら発火しない)。**画面で `Timer` を直接 new しない**(繰り返し発火する `Timer.periodic` のみ例外) |
 
 ## UI実装ルール
@@ -105,7 +109,7 @@ lib/
 ## テスト方針(TDD)
 
 - ロジック(GameState / GameController / minigames)は先にテストを書く。UIフローは widget test で固定(たまご孵化・給餌・進化・ショップ・ずかん・あいことば・💨)。
-- テストは実行のたび `flutter analyze && flutter test`(75+ケース)。
+- テストは実行のたび `flutter analyze && flutter test`(件数は実行結果を参照。ここには書かない)。
 - 効果音はテスト環境(FLUTTER_TEST)で自動的に無効化される(`audio/sfx_player.dart`)。
 
 ## パフォーマンス

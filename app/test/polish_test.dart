@@ -248,9 +248,16 @@ void main() {
   });
 
   group('BGM', () {
-    test('renders five tracks (home x3, game, victory)', () {
+    test('renders every bgm track (home x3, game x2, paint, victory)', () {
       final synth = SoundSynth();
-      for (final t in [Sfx.bgm, Sfx.bgm2, Sfx.bgm3, Sfx.bgmGame]) {
+      for (final t in [
+        Sfx.bgm,
+        Sfx.bgm2,
+        Sfx.bgm3,
+        Sfx.bgmGame,
+        Sfx.bgmGame2,
+        Sfx.bgmPaint,
+      ]) {
         // どの曲も数秒以上(22050Hz 16bit mono)
         expect(synth.wavFor(t).length, greaterThan(200000), reason: '$t');
       }
