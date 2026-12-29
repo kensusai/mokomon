@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mokomon/data/coloring_pages.dart';
+import 'package:mokomon/data/palette.dart';
 import 'package:mokomon/data/species.dart';
 import 'package:mokomon/models/album.dart';
+import 'package:mokomon/models/coloring.dart';
 import 'package:mokomon/models/game_state.dart';
 import 'package:mokomon/widgets/game_overlays.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -81,6 +84,55 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'アルバム(えらんで すてる かくにん中)');
       expect(find.text('とじる'), findsOneWidget);
+      await drainTimers(tester);
+    });
+
+    testWidgets('coloring chooser, screen and album tab fit at $label', (
+      tester,
+    ) async {
+      useScreen(tester, size.width, size.height);
+      final album = Album();
+      for (var n = 0; n < Album.maxEntries; n++) {
+        final page = coloringPages[n % coloringPages.length];
+        album.addPicture(
+          ColoringWork(
+            pageKey: page.key,
+            colors: sampleColoring(page, paintPalette, n),
+            savedAtMs: n,
+          ),
+        );
+      }
+      await bootApp(
+        tester,
+        state: GameState()
+          ..stage = 1
+          ..framed = album.pictures.first,
+        album: album,
+      );
+      await tester.tap(find.text('🖼️'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('album-tab-pictures')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('picture-0')));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'アルバムの ぬりえ');
+      await tester.tap(find.text('とじる'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tap(find.text('おえかき'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull, reason: 'えらぶ画面');
+      expect(find.text('とじる'), findsOneWidget);
+      await tester.tap(
+        find.byKey(ValueKey('choose-coloring-${coloringPages.last.key}')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull, reason: 'ぬりえの画面');
+      expect(find.text('できた!'), findsOneWidget);
       await drainTimers(tester);
     });
 

@@ -4,6 +4,7 @@ import 'dart:math';
 import '../data/backgrounds.dart';
 import '../data/items.dart';
 import '../data/species.dart';
+import 'coloring.dart';
 
 /// 進化しきい値(隠しパラメータ)。docs/game-design.md §3。
 /// こどもFB「進化が早すぎる」で 30/80 → 45/120、5段階化で 240(キング)を追加。
@@ -152,6 +153,10 @@ class GameState {
   /// お絵かき模様(PNG の base64)。端末ローカルのみ・あいことばに含めない。
   String? pattern;
 
+  /// ホームに かざっている ぬりえ(docs/game-design.md §16)。かざっていなければ
+  /// null。いきものごとではなく端末でひとつ。あいことばには含めない。
+  ColoringWork? framed;
+
   Species get currentSpecies => speciesList[species];
   String get displayName =>
       '${currentSpecies.emojis[stage]} ${nickname ?? currentSpecies.names[stage]}';
@@ -261,6 +266,7 @@ class GameState {
     'kingSparkle': kingSparkle,
     'unlockedStamps': unlockedStamps.toList(),
     'roster': [for (final r in roster) r.toJson()],
+    'framed': framed?.toJson(),
     'last': DateTime.now().millisecondsSinceEpoch,
   };
 
@@ -297,6 +303,7 @@ class GameState {
         .toDouble();
     unlockedStamps = ((j['unlockedStamps'] as List?)?.cast<String>() ?? [])
         .toSet();
+    framed = ColoringWork.tryParse(j['framed']);
     // 壊れたエントリが1つあっても、他のセーブデータは失わない
     // (docs/review-findings.md #1)。
     roster = [];

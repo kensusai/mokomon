@@ -12,6 +12,7 @@ import '../data/items.dart';
 import '../data/save_store.dart';
 import '../data/species.dart';
 import '../models/album.dart';
+import '../models/coloring.dart';
 import '../models/game_state.dart';
 
 /// たまごタップの結果。3タップ目で孵化する(docs/game-design.md §4)。
@@ -451,6 +452,46 @@ class GameController extends ChangeNotifier {
   /// アルバムの [index] の絵を消す。いま着ている模様はそのまま残る。
   void deleteAlbum(int index) {
     if (!album.removeAt(index)) return;
+    sfx.play(Sfx.pop);
+    notifyListeners();
+    _saveAlbum();
+  }
+
+  /// ぬりえを保存する(docs/game-design.md §16)。アルバムに足し、ぜんぶ塗って
+  /// あれば おえかきと同じ happy+8 / xp+4。直前と同じ塗り方なら何もしない
+  /// (「できた!」の押し直しで何度も報酬を取れないように)。
+  void saveColoring(ColoringWork work) {
+    if (!album.addPicture(work)) return;
+    if (work.complete) {
+      state.happy = min(100, state.happy + 8);
+      state.xp += 4;
+      _addSparkle(5);
+    }
+    sfx.play(Sfx.happy);
+    _commit();
+    _saveAlbum();
+  }
+
+  /// アルバムの [index] のぬりえを、ホームに かざる。範囲外は何もしない。
+  /// かざった絵はメインのセーブに写しを持つので、アルバムから捨てても残る。
+  void framePicture(int index) {
+    if (index < 0 || index >= album.pictures.length) return;
+    state.framed = album.pictures[index];
+    sfx.play(Sfx.happy);
+    _commit();
+  }
+
+  /// ホームの かざりを はずす。
+  void unframePicture() {
+    if (state.framed == null) return;
+    state.framed = null;
+    sfx.play(Sfx.pop);
+    _commit();
+  }
+
+  /// アルバムの [index] のぬりえを消す。
+  void deletePicture(int index) {
+    if (!album.removePictureAt(index)) return;
     sfx.play(Sfx.pop);
     notifyListeners();
     _saveAlbum();

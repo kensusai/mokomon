@@ -11,7 +11,11 @@ import '../data/foods.dart';
 import '../data/species.dart';
 import '../logic/game_controller.dart';
 import '../models/game_state.dart';
+import '../data/coloring_pages.dart';
 import '../widgets/album_sheet.dart';
+import '../widgets/framed_picture.dart';
+import '../widgets/paint_chooser.dart';
+import 'coloring_screen.dart';
 import '../widgets/bg_decor.dart';
 import '../widgets/book_sheet.dart';
 import '../widgets/celebrate_overlay.dart';
@@ -445,7 +449,44 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  /// 「おえかき」: もようがえ か、ぬりえの絵をえらぶ(docs/game-design.md §16)。
   Future<void> _onPaintPressed() async {
+    if (_navigating) return;
+    final choice = await showPaintChooser(context);
+    if (!mounted) return;
+    switch (choice) {
+      case ChoosePattern():
+        await _openPatternPaint();
+      case ChooseColoring(:final page):
+        await _openColoring(page);
+      case null:
+        break;
+    }
+  }
+
+  /// ぬりえ。たまごの間も遊べる。保存したら褒めて、進化を確かめる。
+  Future<void> _openColoring(ColoringPage page) async {
+    if (_navigating) return;
+    _navigating = true;
+    try {
+      c.sfx.playOverrideBgm(Sfx.bgmPaint);
+      final saved = await Navigator.of(context).push(
+        MaterialPageRoute<bool>(
+          builder: (_) => ColoringScreen(controller: c, page: page),
+        ),
+      );
+      c.sfx.clearOverrideBgm();
+      if (saved == true && mounted) {
+        _hint('じょうずに ぬれたね!');
+        await _checkEvolve();
+        _maybeShowGift();
+      }
+    } finally {
+      _navigating = false;
+    }
+  }
+
+  Future<void> _openPatternPaint() async {
     if (s.stage == 0) {
       _hint('うまれてから おえかき できるよ!');
       return;
@@ -704,6 +745,13 @@ class _HomeScreenState extends State<HomeScreen>
       clipBehavior: Clip.none,
       children: [
         ...bgDecor(bgThemes[s.effectiveBg].key),
+        // かざった ぬりえ(§16)。タッチは下(いきもの)に通す。
+        if (s.framed case final framed?)
+          Positioned(
+            left: 14,
+            top: 8,
+            child: IgnorePointer(child: FramedPicture(work: framed)),
+          ),
         // 地面の影は描かない(こどもFB「いきものの下にうすいゲージが
         // 出てる」: 横長ピルが空のメーターに見えていた)
         // ステージ全体をふわふわ回遊する(こどもFB「全然動かない」)。
@@ -822,7 +870,7 @@ class _HomeScreenState extends State<HomeScreen>
                 child: BigActionButton(
                   icon: '🎨',
                   label: 'おえかき',
-                  sub: 'もようがえ',
+                  sub: 'もよう・ぬりえ',
                   colors: purpleGradient,
                   dense: compact,
                   onTap: _onPaintPressed,

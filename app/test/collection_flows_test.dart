@@ -492,6 +492,11 @@ void main() {
     await boot(tester, GameState());
     await tester.tap(find.text('おえかき'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    // たまごの間も入口(えらぶ画面)は開く。もようがえだけ ことわる
+    await tester.tap(find.byKey(const ValueKey('choose-pattern')));
+    await tester.pump();
+    // すぐ確かめる(起動直後のたまごの案内が、少しあとに吹き出しを上書きする)
     expect(find.text('うまれてから おえかき できるよ!'), findsWidgets);
     await drainTimers(tester);
   });

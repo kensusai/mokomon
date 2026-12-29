@@ -1,4 +1,5 @@
 import '../data/species.dart';
+import 'coloring.dart';
 import 'game_state.dart';
 
 /// アルバムの1まい: おえかきで「できた!」した模様と、そのとき着ていた子の姿。
@@ -59,13 +60,14 @@ class AlbumEntry {
   }
 }
 
-/// さくひんアルバム: おえかきの模様を新しい順にためる(docs/game-design.md §15)。
+/// さくひんアルバム: おえかきの模様と、ぬりえの絵を、それぞれ新しい順にためる
+/// (docs/game-design.md §15, §16)。
 ///
 /// メインのセーブ([GameState])とは別に保存する。模様は1まい数十KBあり、
 /// メインのセーブは操作のたびに全体を書き出すので、一緒にすると重くなるため
 /// (永続化は data/album_store.dart)。端末ローカルのみで、あいことばには含めない。
 class Album {
-  /// ためておける枚数。こえると古い絵から消える。
+  /// ためておける枚数(模様・ぬりえ それぞれ)。こえると古い絵から消える。
   static const maxEntries = 24;
 
   final List<AlbumEntry> _entries = [];
@@ -93,9 +95,32 @@ class Album {
     return true;
   }
 
+  final List<ColoringWork> _pictures = [];
+
+  /// ぬりえの絵。新しい順。
+  List<ColoringWork> get pictures => List.unmodifiable(_pictures);
+
+  /// ぬりえを先頭に足す。足したら true。いちばん新しい絵と同じ塗り方なら何もしない。
+  bool addPicture(ColoringWork work) {
+    if (_pictures.isNotEmpty && _pictures.first.sameArtAs(work)) return false;
+    _pictures.insert(0, work);
+    if (_pictures.length > maxEntries) {
+      _pictures.removeRange(maxEntries, _pictures.length);
+    }
+    return true;
+  }
+
+  /// [index] のぬりえを消す。範囲外は何もせず false。
+  bool removePictureAt(int index) {
+    if (index < 0 || index >= _pictures.length) return false;
+    _pictures.removeAt(index);
+    return true;
+  }
+
   Map<String, dynamic> toJson() => {
     'v': 1,
     'entries': [for (final e in _entries) e.toJson()],
+    'pictures': [for (final p in _pictures) p.toJson()],
   };
 
   /// 保存データから読む。壊れた1まいがあっても、ほかの絵は失わない。
@@ -107,6 +132,15 @@ class Album {
         final entry = AlbumEntry.tryParse(item);
         if (entry != null && album._entries.length < maxEntries) {
           album._entries.add(entry);
+        }
+      }
+    }
+    final rawPictures = json['pictures'];
+    if (rawPictures is List) {
+      for (final item in rawPictures) {
+        final work = ColoringWork.tryParse(item);
+        if (work != null && album._pictures.length < maxEntries) {
+          album._pictures.add(work);
         }
       }
     }

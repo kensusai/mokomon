@@ -220,6 +220,9 @@ void main() {
       await tester.tap(find.text('おえかき'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('choose-pattern')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
       final canvas = find.byKey(const ValueKey('paint-canvas'));
       final gesture = await tester.startGesture(tester.getCenter(canvas));
