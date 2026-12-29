@@ -11,12 +11,61 @@ const traceShapesPerSession = 3;
 /// 判定: ターゲット点から この距離以内に線が通れば「なぞれた」
 const traceHitDistance = 26.0;
 
-/// なぞる形。足すときは [traceShapePath] の switch に輪郭を書く
+/// なぞる形。足すときは [traceShapePath] の switch に線を書く
 /// (網羅的 switch なので、書き忘れるとコンパイルが通らない)。
-enum TraceShape { star, heart, circle, moon, lightning }
+///
+/// かたち(ほし・ハートなど)は閉じた輪郭、ひらがなは一筆で書ける字の
+/// 「書く線」(書きはじめから書きおわりまで)。ひらがなは勉強っぽく見せず、
+/// かたちに まぜて出す(docs/game-design.md §5)。
+enum TraceShape {
+  star,
+  heart,
+  circle,
+  moon,
+  lightning,
+  shi(kana: 'し', word: 'しか', emoji: '🦌'),
+  tsu(kana: 'つ', word: 'つき', emoji: '🌙'),
+  ku(kana: 'く', word: 'くま', emoji: '🐻'),
+  he(kana: 'へ', word: 'へび', emoji: '🐍'),
+  no(kana: 'の', word: 'のみもの', emoji: '🥤'),
+  te(kana: 'て', word: 'て', emoji: '✋'),
+  ro(kana: 'ろ', word: 'ろけっと', emoji: '🚀'),
+  n(kana: 'ん', word: 'ぱん', emoji: '🍞');
 
-/// 形の定義(300x300座標系)。
+  const TraceShape({this.kana, this.word, this.emoji});
+
+  /// ひらがなの字。かたちは null。
+  final String? kana;
+
+  /// その字が入ることば(ひらがな)と絵文字。かたちは null。
+  final String? word;
+  final String? emoji;
+
+  bool get isKana => kana != null;
+
+  /// かたち(ひらがなでないもの)。
+  static List<TraceShape> get figures => [
+    for (final s in values)
+      if (!s.isKana) s,
+  ];
+
+  /// ひらがな。
+  static List<TraceShape> get kanas => [
+    for (final s in values)
+      if (s.isKana) s,
+  ];
+}
+
+/// 形の定義(300x300座標系)。ひらがなは書きはじめから書きおわりまでの一筆
+/// (閉じない線)で、線の向きが書き順になる。
 Path traceShapePath(TraceShape shape) {
+  final path = _shapePath(shape);
+  // ひらがなの線は、フォントの字に重ねて合わせた座標(字が上に寄っている)。
+  // キャンバスのまんなかに来るよう下げる。
+  return shape.isKana ? path.shift(const Offset(0, 25)) : path;
+}
+
+Path _shapePath(TraceShape shape) {
   switch (shape) {
     case TraceShape.star:
       final path = Path();
@@ -61,6 +110,57 @@ Path traceShapePath(TraceShape shape) {
     case TraceShape.circle:
       return Path()
         ..addOval(Rect.fromCircle(center: const Offset(150, 150), radius: 105));
+    // ---- ひらがな(書きはじめ → 書きおわり の一筆。閉じない) ----
+    case TraceShape.shi:
+      return Path()
+        ..moveTo(90, 35)
+        ..cubicTo(86, 90, 84, 160, 92, 190)
+        ..cubicTo(100, 222, 135, 222, 160, 212)
+        ..cubicTo(195, 198, 218, 170, 232, 140);
+    case TraceShape.tsu:
+      return Path()
+        ..moveTo(60, 68)
+        ..cubicTo(110, 55, 175, 40, 215, 60)
+        ..cubicTo(255, 85, 250, 150, 205, 180)
+        ..cubicTo(175, 198, 135, 200, 102, 200);
+    case TraceShape.ku:
+      return Path()
+        ..moveTo(192, 30)
+        ..lineTo(66, 112)
+        ..lineTo(198, 214);
+    case TraceShape.he:
+      return Path()
+        ..moveTo(48, 150)
+        ..lineTo(125, 72)
+        ..lineTo(250, 176);
+    case TraceShape.no:
+      return Path()
+        ..moveTo(155, 48)
+        ..cubicTo(148, 110, 125, 175, 98, 198)
+        ..cubicTo(72, 205, 48, 165, 52, 130)
+        ..cubicTo(58, 75, 110, 36, 165, 38)
+        ..cubicTo(220, 40, 258, 90, 252, 140)
+        ..cubicTo(246, 180, 215, 205, 185, 200);
+    case TraceShape.te:
+      return Path()
+        ..moveTo(58, 52)
+        ..lineTo(242, 44)
+        ..cubicTo(170, 70, 112, 105, 110, 150)
+        ..cubicTo(110, 195, 160, 208, 220, 204);
+    case TraceShape.ro:
+      return Path()
+        ..moveTo(78, 42)
+        ..lineTo(208, 42)
+        ..lineTo(65, 132)
+        ..cubicTo(120, 100, 235, 95, 238, 150)
+        ..cubicTo(240, 195, 160, 212, 100, 204);
+    case TraceShape.n:
+      return Path()
+        ..moveTo(128, 30)
+        ..lineTo(62, 205)
+        ..cubicTo(90, 140, 130, 100, 160, 112)
+        ..cubicTo(185, 125, 175, 190, 205, 195)
+        ..cubicTo(225, 198, 238, 175, 246, 152);
   }
 }
 
@@ -125,14 +225,20 @@ double traceCoverage(List<Offset> targets, List<Offset> strokePoints) {
 /// おわりの判定はここが持つ(ほかのミニゲームの Game クラスと同じ分担。
 /// docs/review-findings.md #109)。
 class TraceSession {
-  /// [shapes] を渡すとその順でなぞる(テスト用)。省略時は全種類から
-  /// かぶりなしで [traceShapesPerSession] こを [rng] で選ぶ。
+  /// [shapes] を渡すとその順でなぞる(テスト用)。省略時は [rng] で
+  /// [traceShapesPerSession] こを かぶりなしで選ぶ。
   TraceSession({List<TraceShape>? shapes, Random? rng})
-    : shapes =
-          shapes ??
-          ([
-            ...TraceShape.values,
-          ]..shuffle(rng ?? Random())).take(traceShapesPerSession).toList();
+    : shapes = shapes ?? _draw(rng ?? Random());
+
+  /// かたちとひらがなを、どちらも1つ以上まぜて選ぶ。ひらがなだけだと
+  /// 勉強っぽくなり、かたちだけだと字に出会えないため。
+  static List<TraceShape> _draw(Random rng) {
+    final figures = TraceShape.figures..shuffle(rng);
+    final kanas = TraceShape.kanas..shuffle(rng);
+    final rest = [...figures.skip(1), ...kanas.skip(1)]..shuffle(rng);
+    return [figures.first, kanas.first, ...rest.take(traceShapesPerSession - 2)]
+      ..shuffle(rng);
+  }
 
   final List<TraceShape> shapes;
 
