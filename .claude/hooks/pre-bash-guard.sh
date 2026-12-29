@@ -6,6 +6,9 @@ deny() {
   echo "agent-ready guard blocked this command: $1" >&2
   exit 2
 }
+# Best-effort pattern guard: the --force-with-lease allowlist branch also
+# lets a compound command through (e.g. "git push --force-with-lease; git
+# push --force"). Glob matching cannot parse shell syntax — accepted limit.
 case "$input" in
   *--force-with-lease*) ;;
   *'git push'*--force* | *'git push'*' -f '* | *'git push'*' -f"'*)
@@ -14,7 +17,7 @@ esac
 case "$input" in
   *'rm -rf'* | *'rm -fr'*)
     case "$input" in
-      *'rm -rf /"'* | *'rm -rf / '* | *'rm -rf /*'* | *'rm -fr /"'* | *'rm -fr / '* | \
+      *'rm -rf /"'* | *'rm -rf / '* | *'rm -rf /*'* | *'rm -fr /"'* | *'rm -fr / '* | *'rm -fr /*'* | \
       *'rm -rf ~'* | *'rm -fr ~'* | *'rm -rf'*'$HOME'* | *'rm -fr'*'$HOME'*)
         deny 'recursive delete of a root or home directory.' ;;
     esac ;;
