@@ -125,7 +125,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
-      await tester.tap(find.text('おえかき'));
+      await tester.tap(find.text('ぬりえ'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: 'えらぶ画面');

@@ -5,75 +5,19 @@ import 'coloring_painter.dart';
 import 'toast.dart';
 import 'ui_kit.dart';
 
-/// 「おえかき」で なにを するか。
-sealed class PaintChoice {
-  const PaintChoice();
-}
-
-/// もようがえ(いまの子の体に模様を描く)。
-class ChoosePattern extends PaintChoice {
-  const ChoosePattern();
-}
-
-/// ぬりえ(えらんだ絵を塗る)。
-class ChooseColoring extends PaintChoice {
-  final ColoringPage page;
-  const ChooseColoring(this.page);
-}
-
-/// 「おえかき」の入口: もようがえ か、ぬりえの絵をえらぶ
-/// (docs/game-design.md §16)。えらばずに閉じたら null。
+/// 「ぬりえ」の入口: 塗る絵をえらぶ(docs/game-design.md §16)。
+/// えらばずに閉じたら null。
 ///
 /// ひみつの絵は、バッジを [badgeCount] こ以上あつめるまで鍵がかかる(§17)。
-Future<PaintChoice?> showPaintChooser(
+Future<ColoringPage?> showColoringChooser(
   BuildContext context, {
   required int badgeCount,
 }) {
-  return showDialog<PaintChoice>(
+  return showDialog<ColoringPage>(
     context: context,
     builder: (dialogContext) => MokoModalShell(
-      header: const [ModalTitle('なにを かく?')],
+      header: const [ModalTitle('🖍️ どれを ぬる?')],
       body: [
-        PressableGradient(
-          key: const ValueKey('choose-pattern'),
-          colors: purpleGradient,
-          radius: 18,
-          onTap: () => Navigator.of(dialogContext).pop(const ChoosePattern()),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-            child: Column(
-              children: [
-                Text(
-                  '🎨 もようがえ',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  'いきものに もようを かく',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          '🖍️ ぬりえ',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: inkColor,
-          ),
-        ),
-        const SizedBox(height: 8),
         GridView.count(
           crossAxisCount: 4,
           shrinkWrap: true,
@@ -87,8 +31,7 @@ Future<PaintChoice?> showPaintChooser(
                   key: ValueKey('choose-coloring-${page.key}'),
                   radius: 14,
                   elevation: 2,
-                  onTap: () =>
-                      Navigator.of(dialogContext).pop(ChooseColoring(page)),
+                  onTap: () => Navigator.of(dialogContext).pop(page),
                   child: Padding(
                     padding: const EdgeInsets.all(4),
                     child: CustomPaint(

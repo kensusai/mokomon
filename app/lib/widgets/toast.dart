@@ -6,19 +6,30 @@ import 'package:material_ui/material_ui.dart';
 void showNotEnoughCoinsToast(BuildContext context) =>
     showToast(context, 'コインが たりないよ! 「あそぶ」で あつめよう🎮');
 
+/// いま出ているトーストの数。
+var _activeToasts = 0;
+
 void showToast(BuildContext context, String message) {
   final overlay = Overlay.of(context);
   late final OverlayEntry entry;
+  // 同時に出たトーストは重ねず、上へ積む(バッジと「アルバムに はいったよ」等)。
+  final slot = _activeToasts++;
   entry = OverlayEntry(
-    builder: (_) => _Toast(message: message, onDone: () => entry.remove()),
+    builder: (_) =>
+        _Toast(message: message, slot: slot, onDone: () => entry.remove()),
   );
   overlay.insert(entry);
 }
 
 class _Toast extends StatefulWidget {
   final String message;
+  final int slot;
   final VoidCallback onDone;
-  const _Toast({required this.message, required this.onDone});
+  const _Toast({
+    required this.message,
+    required this.slot,
+    required this.onDone,
+  });
 
   @override
   State<_Toast> createState() => _ToastState();
@@ -37,6 +48,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _activeToasts--;
     _c.dispose();
     super.dispose();
   }
@@ -53,7 +65,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 120,
+      bottom: 120 + 52.0 * widget.slot,
       child: IgnorePointer(
         child: AnimatedBuilder(
           animation: _c,

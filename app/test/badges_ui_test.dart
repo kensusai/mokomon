@@ -36,6 +36,23 @@ void main() {
     await drainTimers(tester);
   });
 
+  testWidgets('the badge button stays tappable while the creature is on it', (
+    tester,
+  ) async {
+    // 小さい端末では、いきものの タッチ範囲が ボタンに かさなる
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await bootApp(tester, state: GameState()..stage = 1);
+    final button = find.byKey(const ValueKey('badge-button'));
+    for (var i = 0; i < 12; i++) {
+      // 回遊のどの位置でも、ボタンの まんなかは ボタン自身に当たる
+      expect(button.hitTestable(), findsOneWidget, reason: 'step $i');
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await drainTimers(tester);
+  });
+
   testWidgets('the badge book shows the count and how to earn a badge', (
     tester,
   ) async {
@@ -64,7 +81,7 @@ void main() {
         ..badges = {'hatch', 'king1', 'paint1', 'game1'},
     );
     Future<void> openChooser() async {
-      await tester.tap(find.text('おえかき'));
+      await tester.tap(find.text('ぬりえ'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
     }

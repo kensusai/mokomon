@@ -138,6 +138,10 @@ class BigActionButton extends StatelessWidget {
   /// 低い画面向けに縦の余白と絵文字を詰める(ホームの compact パネル用)。
   /// 文字サイズとタップ領域(44px 以上)は保つ。
   final bool dense;
+
+  /// 1列に4つ並べる小さい版(ホームの2段め)。横の余白と名前の字を詰め、
+  /// 名前が入りきらない幅では字だけ縮める。
+  final bool small;
   const BigActionButton({
     super.key,
     required this.icon,
@@ -146,6 +150,7 @@ class BigActionButton extends StatelessWidget {
     required this.colors,
     required this.onTap,
     this.dense = false,
+    this.small = false,
   });
 
   @override
@@ -154,16 +159,23 @@ class BigActionButton extends StatelessWidget {
       colors: colors,
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: dense ? 6 : 11, horizontal: 10),
+        padding: EdgeInsets.symmetric(
+          vertical: dense ? 6 : 11,
+          horizontal: small ? 4 : 10,
+        ),
         child: Column(
           children: [
             Text(icon, style: TextStyle(fontSize: dense ? 22 : 26)),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: small ? 14 : 17,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
               ),
             ),
             if (sub != null)

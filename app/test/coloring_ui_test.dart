@@ -36,7 +36,7 @@ void main() {
   }
 
   Future<void> openChooser(WidgetTester tester) async {
-    await tester.tap(find.text('おえかき'));
+    await tester.tap(find.text('ぬりえ'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -46,7 +46,7 @@ void main() {
   ) async {
     final c = await bootApp(tester, state: GameState()..stage = 1);
     await openChooser(tester);
-    expect(find.text('なにを かく?'), findsOneWidget);
+    expect(find.text('🖍️ どれを ぬる?'), findsOneWidget);
     await tester.tap(find.byKey(ValueKey('choose-coloring-${page.key}')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -62,6 +62,8 @@ void main() {
     await tester.tap(find.text('できた!'));
     await tester.pump();
     expect(find.text('じょうずに ぬれたね!'), findsWidgets);
+    // 絵が消えたように見えないよう、行き先を知らせる
+    expect(find.text('🖼️ アルバムに はいったよ!'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1)); // 画面が閉じる演出を流す
 
     expect(find.byType(ColoringScreen), findsNothing);
