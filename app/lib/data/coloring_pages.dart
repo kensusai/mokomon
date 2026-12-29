@@ -25,13 +25,21 @@ class ColoringPage {
   /// ぬれない黒い点(ひとみなど)。
   final List<Path> dots;
 
+  /// この数だけバッジを集めると ぬれるようになる(docs/game-design.md §17)。
+  /// 0 なら さいしょから ぬれる。
+  final int unlockBadges;
+
   const ColoringPage({
     required this.key,
     required this.name,
     required this.regions,
     this.lines = const [],
     this.dots = const [],
+    this.unlockBadges = 0,
   });
+
+  /// バッジを [badgeCount] こ持っているとき、この絵をぬれるか。
+  bool isUnlocked(int badgeCount) => badgeCount >= unlockBadges;
 
   /// [point](300x300 の座標)にある、いちばん手前の部分の番号。
   /// どの部分でもなければ null。
@@ -87,7 +95,7 @@ Path _curve(double x1, double y1, double x2, double y2, double bend) => Path()
   ..quadraticBezierTo((x1 + x2) / 2, (y1 + y2) / 2 + bend, x2, y2);
 
 /// ぬりえの絵の一覧。こどもFB「ちょっと へんな かおの いきものとか、
-/// おもしろいもの」に合わせた8まい。
+/// おもしろいもの」に合わせた8まいと、バッジを集めると開く ひみつの3まい。
 final List<ColoringPage> coloringPages = [
   // ---------- ひとつめモンスター ----------
   ColoringPage(
@@ -338,6 +346,108 @@ final List<ColoringPage> coloringPages = [
         ..lineTo(196, 108),
     ],
     dots: [_circle(122, 68, 7), _circle(178, 68, 7)],
+  ),
+  ..._secretPages(),
+];
+
+/// ひみつの絵(バッジ 5 / 10 / 15 こで開く)。[coloringPages] の末尾に入る。
+List<ColoringPage> _secretPages() => [
+  // ---------- おうさま モンスター ----------
+  ColoringPage(
+    key: 'ousama',
+    name: 'おうさま モンスター',
+    unlockBadges: 5,
+    regions: [
+      _poly([62, 150, 238, 150, 276, 272, 24, 272]), // マント
+      _oval(114, 268, 28, 13), // あし(ひだり)
+      _oval(186, 268, 28, 13), // あし(みぎ)
+      _oval(150, 178, 84, 88), // からだ
+      _oval(150, 214, 44, 36), // おなか
+      _circle(96, 184, 11), // ほっぺ(ひだり)
+      _circle(204, 184, 11), // ほっぺ(みぎ)
+      _circle(122, 152, 17), // め(ひだり)
+      _circle(178, 152, 17), // め(みぎ)
+      _poly([
+        94,
+        98,
+        94,
+        40,
+        122,
+        70,
+        150,
+        28,
+        178,
+        70,
+        206,
+        40,
+        206,
+        98,
+      ]), // かんむり
+      _circle(150, 76, 10), // ほうせき
+    ],
+    lines: [_curve(132, 184, 168, 184, 14)],
+    dots: [_circle(124, 154, 7), _circle(176, 154, 7)],
+  ),
+
+  // ---------- ねこの UFO ----------
+  ColoringPage(
+    key: 'ufo',
+    name: 'ねこの UFO',
+    unlockBadges: 10,
+    regions: [
+      _poly([108, 192, 192, 192, 252, 292, 48, 292]), // ひかり
+      Path()
+        ..moveTo(78, 152)
+        ..arcToPoint(const Offset(222, 152), radius: const Radius.circular(72))
+        ..close(), // まど
+      _poly([120, 102, 116, 64, 144, 90]), // みみ(ひだり)
+      _poly([180, 102, 184, 64, 156, 90]), // みみ(みぎ)
+      _oval(150, 116, 38, 30), // ねこの かお
+      _oval(150, 172, 126, 38), // きたい
+      _circle(72, 172, 13), // ライト(ひだり)
+      _circle(150, 188, 13), // ライト(まんなか)
+      _circle(228, 172, 13), // ライト(みぎ)
+    ],
+    lines: [
+      _curve(104, 118, 126, 116, 0), // ひげ
+      _curve(174, 116, 196, 118, 0), // ひげ
+      _curve(140, 124, 160, 124, 7), // くち
+    ],
+    dots: [_circle(137, 110, 5), _circle(163, 110, 5)],
+  ),
+
+  // ---------- おこりんぼ おにぎり ----------
+  ColoringPage(
+    key: 'onigiri',
+    name: 'おこりんぼ おにぎり',
+    unlockBadges: 15,
+    regions: [
+      _oval(46, 186, 16, 32), // うで(ひだり)
+      _oval(254, 186, 16, 32), // うで(みぎ)
+      _box(110, 238, 18, 42, 8), // あし(ひだり)
+      _box(172, 238, 18, 42, 8), // あし(みぎ)
+      _oval(108, 284, 26, 10), // くつ(ひだり)
+      _oval(182, 284, 26, 10), // くつ(みぎ)
+      Path()
+        ..moveTo(150, 34)
+        ..cubicTo(182, 34, 252, 168, 252, 204)
+        ..cubicTo(252, 242, 220, 252, 150, 252)
+        ..cubicTo(80, 252, 48, 242, 48, 204)
+        ..cubicTo(48, 168, 118, 34, 150, 34)
+        ..close(), // ごはん
+      _box(104, 190, 92, 62, 9), // のり
+      _circle(90, 168, 12), // ほっぺ(ひだり)
+      _circle(210, 168, 12), // ほっぺ(みぎ)
+      _circle(122, 132, 16), // め(ひだり)
+      _circle(178, 132, 16), // め(みぎ)
+      _circle(150, 74, 13), // うめぼし
+    ],
+    lines: [
+      _curve(102, 106, 140, 120, 0), // まゆげ(ひだり)
+      _curve(198, 106, 160, 120, 0), // まゆげ(みぎ)
+      _curve(134, 172, 166, 172, -10), // への字ぐち
+    ],
+    dots: [_circle(125, 136, 6), _circle(175, 136, 6)],
   ),
 ];
 

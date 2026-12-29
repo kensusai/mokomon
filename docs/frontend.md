@@ -24,6 +24,7 @@ graph TD
   Home -->|おえかき→もようがえ| Paint[おえかき]
   Home -->|おえかき→ぬりえ| Coloring[ぬりえ]
   Home -.モーダル.-> Album[さくひんアルバム]
+  Home -.モーダル.-> Badges[バッジちょう]
   Home -.モーダル.-> Food[ごはん]
   Home -.モーダル.-> Shop[きせかえショップ]
   Home -.モーダル.-> Book[ずかん/新しいたまご]
@@ -38,8 +39,8 @@ graph TD
 
 ```
 lib/
-  models/    ドメイン。GameState・進化判定・あいことばcodec・Album(さくひんアルバム)。パッケージを import しない(data のマスタは読む)
-  data/      静的マスタ(species/foods/items/backgrounds/coloring_pages/palette。色は dart:ui の Color)+ SaveStore / AlbumStore(shared_preferences)
+  models/    ドメイン。GameState・進化判定・あいことばcodec・Album(さくひんアルバム)・PlayStats(あそんだ記録)。パッケージを import しない(data のマスタは読む)
+  data/      静的マスタ(species/foods/items/backgrounds/coloring_pages/palette/badges。色は dart:ui の Color)+ SaveStore / AlbumStore(shared_preferences)
   logic/     GameController(ChangeNotifier・全状態変更の唯一の入口)+ ミニゲームのロジック(dart:ui の Offset / Path などの値型は使う)
   audio/     SoundSynth(WAV実行時合成)+ SfxPlayer(audioplayers)
   screens/   home / paint / ミニゲーム各画面(*_screen.dart)/ game_registry(あそぶ一覧)/ 画面用 mixin(timer_bag・mistake_game_over・timed_arcade_game)
@@ -70,6 +71,7 @@ lib/
 | `showAlbumModal` | widgets/album_sheet.dart | さくひんアルバム(docs/game-design.md §15)。マスは保存時の姿の `CreaturePainter` に模様を重ねて描く。模様のデコード画像(`ui.Image`)はマスごとの State が持ち、dispose で解放する。王冠やとげは体の枠の外まで描かれるので、小さめに置いて `ClipRect` で切る |
 | `showPaintChooser` / `ColoringScreen` / `ColoringPainter` / `FramedPicture` | widgets/paint_chooser.dart, screens/coloring_screen.dart, widgets/coloring_painter.dart, widgets/framed_picture.dart | ぬりえ(docs/game-design.md §16)。入口のえらぶ画面・塗る画面・絵の描画・ホームのがくぶち。塗る操作(どの部分か・もどす)は `logic/coloring_game.dart` の `ColoringSession` が持ち、画面はタップ位置を 300x300 の座標に直して渡すだけ |
 | `ColorSwatches` | widgets/ui_kit.dart | まるい色見本の列(おえかき・ぬりえ共通)。色は `data/palette.dart` の `paintPalette` |
+| `showBadgeModal` | widgets/badge_sheet.dart | バッジちょう(docs/game-design.md §17)。一覧は `data/badges.dart`、条件は `logic/badges.dart` の `earnedBadgeKeys`(いま満たしているものを返す純粋な関数)。渡すのは `GameController.awardNewBadges()` で、ホームが前に出ているときに画面から呼ぶ |
 | `CreaturePainter` / `EggPainter` | widgets/ | いきもの・たまご描画(300x300座標系) |
 | `CreatureView` | widgets/creature_view.dart | 浮遊・グロー・オーラ・タップアニメ込みの表示 |
 | `CreatureWanderer` | widgets/creature_wanderer.dart | ホームのステージ内回遊(種族ごとの軌道は logic/creature_motion.dart が計算)。たまごは固定表示 |
@@ -124,6 +126,7 @@ lib/
 - 効果音はテスト環境(FLUTTER_TEST)で自動的に無効化される(`audio/sfx_player.dart`)。
 - 経過時間で点が変わる画面(リズムタッチ / ぴかっとタッチ / じゅんばんタッチ)は `stopwatch:` に `FakeStopwatch`(`test/helpers.dart`)を渡してテストする。本物の `Stopwatch` は widget test の仮想時間に従わず、経過がほぼ 0ms のままになる。
 - 層の依存方向は `test/layer_rules_test.dart` が import を調べて確かめる。
+- ホームを起動するテスト(`bootApp`)は、開始時点で条件を満たしているバッジを「もう もらってある」ことにして始める。そうしないと、どのテストでも起動直後にバッジのトーストとコインが入る。バッジをもらうところを見るテストだけ `freshBadges: true` を渡す
 - 見た目を目で確かめたいときは、開発用のプレビューを PNG に書き出す: `cd app && MOKOMON_PREVIEW_DIR=/tmp flutter test test/render_preview_test.dart`(種族・表情・きせかえの一覧)、`test/render_album_preview_test.dart`(アルバムの画面)、`test/render_coloring_preview_test.dart`(ぬりえの絵の一覧)、`test/render_coloring_screens_preview_test.dart`(ぬりえまわりの画面)。環境変数が無いとスキップされるので CI では走らない。テスト環境に絵文字フォントは無いので、絵文字は出ない(配置の確認用)
 - ホーム上部のボタン列は、入りきらないときだけ全体が縮む(`FittedBox`)。幅 320 の端末やコインの桁が多いときに右へはみ出さないため。ボタンを足したら `test/narrow_layout_test.dart` で確かめる
 
