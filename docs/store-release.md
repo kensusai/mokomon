@@ -46,8 +46,10 @@
 
 ## 申請チェックリスト
 
-- [x] アプリアイコン(1024px。`app/tool/gen_icons.sh` で全プラットフォーム分を生成済み、docs/frontend.md 参照)
+- [x] アプリアイコン(1024px・アルファなし。Android は adaptive icon つき。`app/tool/gen_icons.sh` で全プラットフォーム分を生成済み、docs/frontend.md 参照)
 - [ ] スクリーンショット(6.7"/5.5"/iPad, Android各種)
+- [ ] リポジトリの LICENSE を決める(未決。フォントの OFL 文面は `LicenseRegistry` に登録済みで配布物に入る — `app/lib/main.dart` の `registerBundledLicenses`)
+- [ ] アプリ内からライセンス一覧(`showLicensePage`)を開ける導線を、ペアレンタルゲートの背後に置く
 - [ ] プライバシーポリシーURL(収集なしでも必須)
 - [ ] 年齢レーティング質問票(IARC / Apple)
 - [ ] クラッシュゼロ確認(古めの実機でも)

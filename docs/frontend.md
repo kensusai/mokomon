@@ -36,15 +36,21 @@ graph TD
 
 ```
 lib/
-  models/    ドメイン(純Dart)。GameState・進化判定・あいことばcodec。Flutter非依存
-  data/      静的マスタ(species/foods/items/backgrounds)+ SaveStore(shared_preferences)
-  logic/     GameController(ChangeNotifier・全状態変更の唯一の入口)+ ミニゲーム純ロジック
+  models/    ドメイン。GameState・進化判定・あいことばcodec。パッケージを import しない(data のマスタは読む)
+  data/      静的マスタ(species/foods/items/backgrounds。色は dart:ui の Color)+ SaveStore(shared_preferences)
+  logic/     GameController(ChangeNotifier・全状態変更の唯一の入口)+ ミニゲームのロジック(dart:ui の Offset / Path などの値型は使う)
   audio/     SoundSynth(WAV実行時合成)+ SfxPlayer(audioplayers)
   screens/   home / paint / ミニゲーム各画面(*_screen.dart)/ game_registry(あそぶ一覧)/ 画面用 mixin(timer_bag・mistake_game_over・timed_arcade_game)
   widgets/   描画(painter)・演出(particles/confetti/evolution)・モーダル(sheet/dialog)
 ```
 
-依存方向: `models` ← `logic` ← `screens/widgets`。`models` は Flutter/プラグインを import しない(永続化は `data/save_store.dart`)。
+依存方向: `models` ← `logic` ← `screens/widgets`。実際の決まりは次の3つで、`app/test/layer_rules_test.dart` が import を調べて確かめる(破るとテストが落ちる):
+
+- `models` / `data` / `logic` は UI(`screens/`・`widgets/`・Flutter のウィジェット)を import しない。
+- `models` はパッケージを import しない。静的マスタ(`data/` の species / items / backgrounds)は読んでよく、マスタの色は `dart:ui` の `Color`(値型)で持つ。
+- プラグインを import するのは、それを包む1ファイルだけ: `shared_preferences` は `data/save_store.dart`、`audioplayers` は `audio/sfx_player.dart`。
+
+`GameController` は `SaveStore` と `SfxPlayer` の具象クラスを直接使う(抽象は挟まない)。テストでは `SfxPlayer(playerFactory: …)` と `SharedPreferences.setMockInitialValues` で差し替えられるので、利用箇所が1つずつの抽象は置いていない。
 
 ## state管理方針
 
@@ -68,7 +74,7 @@ lib/
 | `showToast` | widgets/toast.dart | 下部トースト(2.2秒) |
 | `showCelebrate` | widgets/celebrate_overlay.dart | お祝いオーバーレイ |
 | `StartButton` | widgets/ui_kit.dart | 緑大ボタン(オーバーレイ共通) |
-| `GameStartOverlay` / `GameEndOverlay` / `GameOverOverlay` / `GameCountdown` / `BackIconButton` / `GameHeaderBar` / `RoundProgressDots` | widgets/game_overlays.dart | ミニゲーム共通UI。`GameEndOverlay` はボタンで画面を自分で閉じる(閉じ方は渡さない)。報酬ゼロで終わりうるゲームは `GameEndOverlay.reward(reward:, emoji:, zeroEmoji:)` を使い、「ざんねん」文言を画面側に書かない(docs/review-findings.md #73)。`RoundProgressDots`(ラウンド進捗ドット)は新しいミニゲーム画面でも必ず使う。`GameHeaderBar` は通常 `MinigameScaffold` 経由で使う |
+| `GameStartOverlay` / `GameEndOverlay` / `GameOverOverlay` / `GameCountdown` / `BackIconButton` / `GameHeaderBar` / `RoundProgressDots` | widgets/game_overlays.dart | ミニゲーム共通UI。`GameEndOverlay` はボタンで画面を自分で閉じる(閉じ方は渡さない)。報酬ゼロで終わりうるゲームは `GameEndOverlay.reward(reward:, emoji:, zeroEmoji:)` を使い、「ざんねん」文言を画面側に書かない(docs/review-findings.md #73)。`RoundProgressDots`(ラウンド進捗ドット)は、ラウンド制(10ラウンド以下)の新しいミニゲーム画面でも必ず使う。ビートが20あるリズムタッチのように数が多い画面は、ドットが並びきらないので `StatPill` の「のこり」表示でよい。`GameHeaderBar` は通常 `MinigameScaffold` 経由で使う |
 | `MinigameScaffold(title:, topColor:, bottomColor:, children:, overlays:)` | widgets/minigame_scaffold.dart | ミニゲーム画面の外枠(縦グラデ背景+`SafeArea`+ヘッダー行)。`children` がヘッダー下の本体、`overlays` が全面に重ねるオーバーレイ。**新しいミニゲーム画面は `Scaffold` を直接書かずこれを使う**(catch/balloon/whack のアーケード系は `TimedArcadeGameMixin` 側の独自レイアウト) |
 | `MistakeGameOverMixin` / `RoundGuessScreenMixin` | screens/mistake_game_over.dart | 正誤判定つきミニゲームの「ミス上限→ゲームオーバー→コインで続行」配線と、正誤ラウンド系画面の共通配線(`ended`・`choose()`・`buildRoundGuessOverlays()`)。**新しい正誤ラウンド系画面は `with TimerBagMixin<X>, MistakeGameOverMixin<X>, RoundGuessScreenMixin<X>` で作り、`game` を返して選択肢のタップで `choose(i)` を呼ぶだけにする**(docs/review-findings.md #66) |
 | `BigActionButton` | widgets/ui_kit.dart | 絵文字+ラベル(+サブ)のグラデ大ボタン。ホームの4ボタンやミニゲームの主操作に使う(`dense:` で低い画面用に詰める) |
@@ -76,9 +82,9 @@ lib/
 | `shadowInk` / `borderGray` / `ownedTint` / `fieldGray` / `accentGreen` | widgets/ui_kit.dart | UI の影・枠・「所持/選択ずみ」地色のトークン。同じ値の `Color(0x…)` を画面側に書かない |
 | `showNotEnoughCoinsToast` | widgets/toast.dart | コイン不足の共通トースト(文言はここ1箇所) |
 | `TimedArcadeGameMixin` | screens/timed_arcade_game.dart | 時間制アーケード(キャッチ/ふうせん/もぐら)の Ticker・フェーズ・カウントダウン/開始/終了オーバーレイ・スコアヘッダ |
-| `ChoiceCard` | widgets/ui_kit.dart | 白い選択カード(3択ボタン・グリッドセル)。ミニゲームの選択肢は独自の Material+InkWell を書かずこれを使う(docs/review-findings.md #70) |
+| `ChoiceCard` | widgets/ui_kit.dart | 選択カード(3択ボタン・グリッドセル)。既定は白で、`color` / `shadowColor` で色を変えられる(押し終わったセル・色つきパッド)。ミニゲームの選択肢は独自の Material+InkWell を書かずこれを使う(docs/review-findings.md #70, #108) |
 | `gameRegistry` / `GameEntry` | screens/game_registry.dart, widgets/game_chooser.dart | あそぶの全ゲーム一覧(表示+画面生成。件数は `gameRegistry.length`)。**ゲーム追加は registry に1行足すだけ**(選択モーダルと home の遷移が同じ定義を使う。docs/review-findings.md #69) |
-| `TimerBagMixin` | screens/timer_bag.dart | 遅延処理の `Timer` をまとめて持ち `dispose()` で自動キャンセルする mixin。`later(Duration, VoidCallback)` を使う(コールバックは `mounted` が false なら発火しない)。**画面で `Timer` を直接 new しない**(繰り返し発火する `Timer.periodic` のみ例外) |
+| `TimerBagMixin` | screens/timer_bag.dart | 遅延処理の `Timer` をまとめて持ち `dispose()` で自動キャンセルする mixin。`later(Duration, VoidCallback)` を使う(コールバックは `mounted` が false なら発火しない)。前のを取り消して張り直す遅延は、`later` の戻り値を持っておき `cancelLater(timer)` で取り消す(ホームの吹き出し・ひとりごと)。**画面で `Timer` を直接 new しない**(繰り返し発火する `Timer.periodic` のみ例外) |
 
 ## UI実装ルール
 
@@ -88,7 +94,7 @@ lib/
 - 全画面 Stack でオーバーレイを条件表示する場合は `fit: StackFit.expand` を指定する(非positioned子だけになると Stack が収縮するバグを踏んだ)。
 - `pumpAndSettle` はテストで使わない(浮遊・グロー等の無限アニメーションがあるため)。固定時間の `pump` を使う。
 - **ホームは低い画面でもいきものがパネルに隠れない。** 高さ 740pt 未満(iPhone SE〜8 Plus、Safari 内の Web 版)では下パネルを compact(余白と `BigActionButton(dense: true)` を詰める)にし、さらにいきものの大きさをステージの高さで上限する(`home_screen.dart` の `_compact` / `_stage`)。`test/home_layout_test.dart` が SE と iPhone 16 の両サイズで固定している。
-- **アプリアイコンは画像ファイルを手で描かない。** `test/render_app_icon_test.dart` が CreaturePainter で「もこもん」(moko ステージ2)を「そら」背景に描き、`cd app && tool/gen_icons.sh` が Web / Android / iOS / macOS の全サイズへ配置する(macOS 標準の `sips` のみ使用)。いきものの見た目を変えたら再実行してアイコンも追随させる。
+- **アプリアイコンは画像ファイルを手で描かない。** `test/render_app_icon_test.dart` が CreaturePainter で「もこもん」(moko ステージ2)を「そら」背景に描き、`cd app && tool/gen_icons.sh` が Web / Android / iOS / macOS の全サイズへ配置する(macOS 標準の `sips` のみ使用)。いきものの見た目を変えたら再実行してアイコンも追随させる。元絵は3枚: 全面の絵(アルファなし。App Store Connect はアルファつきの 1024px を受け付けない)と、Android 8 以降の adaptive icon 用の背景・前景(`res/mipmap-anydpi-v26/ic_launcher.xml` が2枚を重ねる。全面の絵を中央 72/108 に縮めて描くので、ほかのプラットフォームと同じ見た目になる)。
 
 ## エラーメッセージ
 
@@ -111,6 +117,8 @@ lib/
 - ロジック(GameState / GameController / minigames)は先にテストを書く。UIフローは widget test で固定(たまご孵化・給餌・進化・ショップ・ずかん・あいことば・💨)。
 - テストは実行のたび `flutter analyze && flutter test`(件数は実行結果を参照。ここには書かない)。
 - 効果音はテスト環境(FLUTTER_TEST)で自動的に無効化される(`audio/sfx_player.dart`)。
+- 経過時間で点が変わる画面(リズムタッチ / ぴかっとタッチ / じゅんばんタッチ)は `stopwatch:` に `FakeStopwatch`(`test/helpers.dart`)を渡してテストする。本物の `Stopwatch` は widget test の仮想時間に従わず、経過がほぼ 0ms のままになる。
+- 層の依存方向は `test/layer_rules_test.dart` が import を調べて確かめる。
 
 ## パフォーマンス
 

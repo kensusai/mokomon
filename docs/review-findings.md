@@ -670,7 +670,7 @@
 - 問題: OFL 1.1 はフォント再配布時に著作権表示とライセンス文の同梱を求めるが、`assets/fonts/OFL.txt` はアセットにも `LicenseRegistry` にも登録されていない。同じビルドが GitHub Pages と APK Releases で公開されている。リポジトリ自体の LICENSE も未決のまま。
 - 根拠: `grep -n OFL app/pubspec.yaml` 0件、`grep -rn LicenseRegistry app/lib` 0件。ローカル build/web の `assets/NOTICES` に M PLUS / Open Font のエントリ無し。`gh api repos/<owner>/mokomon` は `"license":null, "visibility":"public"`。
 - 提案: `main()` で `LicenseRegistry.addLicense` に OFL.txt を登録し(OFL.txt を assets に追加)、ライセンス表示への導線を用意する。リポジトリの LICENSE は方針を決めて追加する。
-- ステータス: 未対応
+- ステータス: 対応済み(OFL.txt を assets に入れ、`registerBundledLicenses` で LicenseRegistry に登録。テスト追加。リポジトリの LICENSE とアプリ内のライセンス表示への導線は、ストア公開準備で決める — 2026-12-29 ユーザー判断。docs/store-release.md のチェックリストに追記)
 
 ## 75. `loadCode` が失敗時にも状態を途中まで書き換える
 - 重大度: 中
@@ -760,7 +760,7 @@
 - 問題: `choices = [answer-1, answer, answer+1]` を並べ替えるだけなので、数えたり計算したりしなくても「まんなかの数」を選べば全問正解できる。学習ゲームとして成立しない。
 - 根拠: コードを読んで確認。使い捨てテストで seed 0〜299×6ラウンドを回し、両ゲームとも正解は例外なくソート後の中央値だった。
 - 提案: 正解の位置を乱数でずらす(`base = answer - rng.nextInt(3)` を下限でクランプ)。「正解が最小/最大にもなる」テストを追加する。プロトタイプ・仕様との差分になるため要確認。
-- ステータス: 未対応
+- ステータス: 対応済み(3択を `_threeChoicesAround` に共通化し、正解が小さい・まんなか・大きいのどれにもなるよう乱数でずらした。両ゲームにテスト追加)
 
 ## 85. `docs/ci.md` がワークフローの実態と矛盾している
 - 重大度: 中
@@ -778,7 +778,7 @@
 - 問題: オーナー規則「公開リポジトリに個人名・秘密情報を含めない」に対し、作者メールが noreply でないコミットが2件ある。
 - 根拠: `git log --format=%ae` を集計すると noreply 106件・Gmail 2件。追跡ファイルに氏名・鍵・トークンは無し(.jks / key.properties / .env も未追跡)。
 - 提案: 許容するか履歴を書き換えるか決める(書き換えは force push が必要)。GitHub の「Block command line pushes that expose my email」で再発を防ぐ。
-- ステータス: 未対応
+- ステータス: 見送り(2026-12-29 ユーザー判断: 履歴は書き換えない。書き換えは全コミットの ID が変わる強制 push が必要で、公開済みの分は消しきれないため。再発防止は GitHub の設定「Block command line pushes that expose my email」)
 
 ## 87. Dependabot の PR 5件が最長4か月半放置されている(pub outdated 含む)
 - 重大度: 中
@@ -787,7 +787,7 @@
 - 問題: checkout 4→7、download-artifact 4→8、upload-artifact 4→7、setup-java 4→6、shared_preferences 2.5.5→2.5.6 が未マージ。CLAUDE.md「古いまま放置しない」、docs/ci.md「メジャー更新は1つずつ検証とセットで取り込む」に反する。
 - 根拠: `gh pr list` で5件(最古 2026-07-13)。`flutter pub outdated` は直接依存 shared_preferences のみ遅れ、推移的依存14件が upgradable、dev 依存は最新。SDK 制約 ^3.8.0 と CI の Flutter 3.44.6 は整合。
 - 提案: 1件ずつ CI を確認してマージする。推移的依存は `flutter pub upgrade` 後にテストを実行する。
-- ステータス: 未対応
+- ステータス: 対応済み(GitHub Actions 4件は d7e3dae で最新メジャーへ更新済み。`flutter pub upgrade` で shared_preferences 2.5.6 と推移的依存を更新し、テスト通過を確認。対応する Dependabot の PR は、main に入った時点で不要になる)
 
 ## 88. 回帰テストが守るべきものを守れていない(あいことばのクランプ、#6 の種族数)
 - 重大度: 中
@@ -940,7 +940,7 @@
 - 問題: docs/frontend.md は「報酬ゼロで終わりうるゲームは `GameEndOverlay.reward` を使う」と定めたが、キャッチ/ふうせん/もぐらは無タップで0になり得るのに通常コンストラクタのまま。また `finishMinigame(0)` は「ざんねん!」表示でも報酬ジングルを鳴らし happy+12・xp+10 を与える(ぴかっとタッチでフライング5回を繰り返すと約5秒ごとに xp を稼げる)。
 - 根拠: コードを読んで確認。仕様は「クリアで」(docs/game-design.md:143)で、0報酬終了を含むかは書かれていない。
 - 提案: 画面は `GameEndOverlay.reward(reward: gameScore, …)` に置換し0点終了のテストを足す(挙動保存: >0 の文言は同一)。0報酬時の xp・happy・ジングルは仕様を決める(要判断)。
-- ステータス: 未対応
+- ステータス: 対応済み(アーケード3ゲームを `GameEndOverlay.reward` に置換。`finishMinigame` は 0 コイン以下なら happy・xp・ジングルを付けない。仕様は game-design.md §5 に追記)
 
 ## 105. リズムタッチは4パッド同時連打で必ず満点になる。判定幅の記述「±150ms」も実装と違う
 - 重大度: 低
@@ -949,7 +949,7 @@
 - 問題: `wrongPad` はビートを消費せずペナルティも無いので、毎ビート全パッドを叩けば 20/20(=bigScoreCoins、勝利曲つき)になる。コンストラクタには置きっぱなし連打対策があり意図と矛盾して見える。doc コメントと §5 の「±150ms」は、実装では `msSinceLit <= 150`(光った後の片側のみ)。
 - 根拠: コードを読んで確認。使い捨てテストで各ビートに pad 0〜3 を全部 tap して `reward=20`。仕様「まちがいタッチはノーカウント」には沿っている。
 - 提案: 誤パッドでそのビートを消費するか、抜け道を許容する旨を §5 に書く(要判断)。「±150ms」は「光ってから150ms以内」に直す。
-- ステータス: 未対応
+- ステータス: 対応済み(1ビートで受け付けるのは最初の1タッチだけにし、ちがうパッドはそのビートのミスにした。「光ってから150ms以内」は §5 に明記)
 
 ## 106. 時間採点の3画面が `Stopwatch()` を直接持ち、テストから時間分岐に届かない
 - 重大度: 低
@@ -958,7 +958,7 @@
 - 問題: `Stopwatch` は widget test の仮想時間に従わず経過が常に約0msになる。リズムの `RhythmTap.hit`、ぴかっとの +2/+1、じゅんばんの 10/6 コインの各分岐が未到達で、既存テストの「+15 コイン」「+16 コイン」は実時間が短いことに依存している。
 - 根拠: lcov で rhythm_screen.dart の hit 分岐が0ヒット。compare_pika_screens_test.dart:53-72 はテスト自身が「タップ反応が数ms」と注記。
 - 提案: 経過時間の取得元を注入可能にする(3箇所目なので共通化)。そのうえで各分岐を決定的にテストする。
-- ステータス: 未対応
+- ステータス: 対応済み(3画面に `stopwatch:` の注入口を足し、テスト用の `FakeStopwatch`(test/helpers.dart)で、リズムの hit / perfect、ぴかっとの +2 / +1、じゅんばんの 10 / 6 コインの各分岐を決定的にテストした)
 
 ## 107. レイヤー依存がドキュメントの宣言と食い違っている
 - 重大度: 低
@@ -967,7 +967,7 @@
 - 問題: frontend.md は「models = 純Dart・Flutter非依存、依存方向 models ← logic」と書くが、models は data(species / items / backgrounds)を import し、data は `dart:ui` の Color を使う。GameController は具象の SaveStore(shared_preferences)と SfxPlayer(audioplayers)を直接 import する。logic の trace_game / creature_motion は `dart:ui` の Path / Offset に依存する。
 - 根拠: 各ファイルの import 行を確認。CLAUDE.md は「内側の層にポートを定義しインフラ層で実装する」。
 - 提案: 最小なら frontend.md を実態(マスタは data、`dart:ui` の値型は許容)に合わせる。厳密にやるならマスタ色を int にして models 側へ寄せ、SaveStore / Sfx の抽象を logic に置く(要判断)。
-- ステータス: 未対応
+- ステータス: 対応済み(最小案を採用: docs/frontend.md の層の説明を実態に合わせ、決まりを3つに絞って `app/test/layer_rules_test.dart` で import を検査するようにした。SaveStore / SfxPlayer の抽象化は行わない — 利用箇所が1つずつで、テストは既存の差し替え口で足りるため)
 
 ## 108. `docs/frontend.md` の画面規約に合っていない実装が残っている(Timer 直生成・RoundProgressDots・ChoiceCard)
 - 重大度: 低
@@ -976,7 +976,7 @@
 - 問題: 「画面で Timer を直接 new しない」に対しホームの `_idleTimer` / `_hintTimer` が一発 Timer を直接生成(張り直しが必要で `later()` では書けない)。「新しいミニゲーム画面でも RoundProgressDots を必ず使う」に対しリズムタッチは StatPill で代替。「独自の Material+InkWell を書かず ChoiceCard を使う」に対し order / word_build / stroop が自前実装(#70 の対象外だった)。
 - 根拠: 規約(docs/frontend.md)と該当行を突き合わせて確認。
 - 提案: `later` がキャンセル可能なハンドルを返すようにするか規約に例外を書く。RoundProgressDots の規約は「ラウンド制の画面」に限定するか使う。`ChoiceCard` に color 引数を足して3画面を置換する。
-- ステータス: 未対応
+- ステータス: 対応済み(`later` が取り消し用のハンドルを返し `cancelLater` で取り消せるようにして、ホームの2つの一発 Timer を置換。`ChoiceCard` に color / shadowColor を足して order / word_build / stroop を置換。RoundProgressDots の規約は「10ラウンド以下のラウンド制」に限定し、リズムタッチの StatPill を許容と明記)
 
 ## 109. なぞってかこうだけセッション進行のルールが画面にあり、形キーが文字列で未知キーは黙って「まる」になる
 - 重大度: 低
@@ -985,7 +985,7 @@
 - 問題: 形の抽選・星とコインの累積・終了判定が State にあり(他の19ゲームは logic の Game クラス)、widget を通さないと検証できない。`traceShapePath(String key)` は `default: // circle` が typo や追加漏れを吸収し、網羅性チェックが効かない。
 - 根拠: コードを読んで確認。logic/trace_game.dart は関数だけでセッション状態を持たない。
 - 提案: `TraceSession`(shapes / judge / coins / finished)を logic に切り出し、形は `enum TraceShape`+網羅的 switch にする。
-- ステータス: 未対応
+- ステータス: 対応済み(`TraceSession` を logic/trace_game.dart に切り出し、形を `enum TraceShape`+網羅的 switch にした。画面は入力と表示だけを持つ。セッションの単体テストを追加)
 
 ## 110. コードと矛盾する doc コメント・仕様書の記述(細かいもの)
 - 重大度: 低
@@ -1039,7 +1039,7 @@
 - 問題: 第三者アクション `subosito/flutter-action@v2` が、署名鍵(jks / key.properties)を書き出す build-android ジョブで可動タグ参照。Pages デプロイに `concurrency` が無く、連続 push で古い実行が後から完了すると古いビルドが公開され得る。
 - 根拠: ci.yml の全 `uses:` を確認、`grep concurrency` 0件。権限のジョブ限定・environment・`--base-href /mokomon/`・PR での format/analyze/test 実行は妥当と確認。
 - 提案: 少なくとも第三者アクションはコミット SHA で固定する。`concurrency: { group: pages, cancel-in-progress: false }` を追加する。
-- ステータス: 未対応
+- ステータス: 対応済み(`subosito/flutter-action` を v2.24.0 のコミット SHA で固定し、deploy-web に `concurrency: pages` を追加。方針は docs/ci.md に追記)
 
 ## 116. 生成アイコン(iOS 1024px)にアルファチャンネルがあり、Android は旧式アイコンのみ
 - 重大度: 低
@@ -1048,7 +1048,7 @@
 - 問題: App Store Connect はアルファ付きの1024pxアイコンを受け付けない。Android は `mipmap-anydpi-v26`(adaptive icon)が無く、Android 8以降では旧式アイコンが縮小されて枠に入る。store-release.md はアイコンを完了扱いにしている。
 - 根拠: `sips -g hasAlpha` で 1024px アイコンが `hasAlpha: yes`。android/app/src/main/res に mipmap-anydpi-v26 無し。
 - 提案: 生成時にアルファを落とし、adaptive icon(foreground / background)も生成する。ストア提出前の対応でよい。
-- ステータス: 未対応
+- ステータス: 対応済み(元絵をアルファなしの RGB PNG で書き出すようにし、Android の adaptive icon(背景・前景の2レイヤーと mipmap-anydpi-v26/ic_launcher.xml)を生成に追加。全アイコンを再生成)
 
 ## 117. その他ドキュメントの古い記述(store-release.md・CLAUDE.md の成果物・README 構成図)
 - 重大度: 低
@@ -1066,7 +1066,7 @@
 - 問題: おえかきはスタンプ1個ごとに毎フレーム `TextPainter(...)..layout()` を作り dispose しない(キャンバスとプレビューの両方から呼ばれる)。なぞってかこうは paint のたびに `traceTargets(count: 60)` を再計算する。`bodySpecFor` は毎フレーム `Path.combine` を最大17回やり直し、lib 全体に `RepaintBoundary` が無い。
 - 根拠: bodySpecFor はホスト機 JIT で計測: 最重の種族で1回 213µs(1フレーム16.6ms に対して小)。TextPainter 側は未計測。低スペック Android の実測は無し。
 - 提案: 今すぐの対応は不要。問題が出たら計測のうえ、絵文字ごとの TextPainter キャッシュ、`(species, stage, equipHead)` のメモ化、`RepaintBoundary` を検討する。
-- ステータス: 未対応
+- ステータス: 見送り(指摘の提案どおり、今は対応しない。計測上のコストが小さいため。カクつきが出たら計測のうえで再検討する)
 
 ## 未確認メモ(2026-12-01、指摘には数えない)
 
