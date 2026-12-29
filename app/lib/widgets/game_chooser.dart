@@ -22,8 +22,8 @@ class GameEntry {
   const GameEntry(this.key, this.emoji, this.title, this.colors, this.build);
 }
 
-/// ミニゲーム選択モーダル。3列グリッド(20種+おまかせで7行ちょうど。
-/// 必要なら本文だけスクロール)。
+/// ミニゲーム選択モーダル。3列グリッド(21種+おまかせで8行。
+/// いちばん小さい端末(568pt)だけ、本文がスクロールする)。
 /// [games] には screens/game_registry.dart の一覧をそのまま渡す。
 /// 先頭の「おまかせ🎲」をタップすると [games] からランダムに1つ選んで返す
 /// ([rng] はテストで抽選を固定するためのフック)。
@@ -81,7 +81,9 @@ Future<GameEntry?> showGameChooser(
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          childAspectRatio: 1.45,
+          // 8行でも iPhone SE(667pt)でスクロールなしに収まる高さ
+          // (7行のときの 1.45 と、全体の高さが ほぼ同じになる)
+          childAspectRatio: 1.7,
           children: [
             tile(
               dialogContext,

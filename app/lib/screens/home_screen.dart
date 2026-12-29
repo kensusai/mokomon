@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/sound_synth.dart';
+import '../data/badges.dart';
 import '../data/backgrounds.dart';
 import '../data/foods.dart';
 import '../data/species.dart';
@@ -230,24 +231,60 @@ class _HomeScreenState extends State<HomeScreen>
   /// おみやげが発生していたら受け取ってお祝いする(docs §14)。
   /// ミニゲーム等がホームの上に積まれている間は消費せず、復帰後に受け取る
   /// (見えない画面の上にダイアログが被るのを防ぐ。docs/review-findings.md #51)。
-  /// 条件を満たしたバッジを渡して、トーストで知らせる(docs/game-design.md §17)。
+  /// 条件を満たしたバッジを渡して、お祝いの画面で知らせる
+  /// (docs/game-design.md §17)。知らせを出したら true。
   /// ホームが前に出ているときだけ(ゲームやお店の途中でコインを増やさない)。
-  /// 吹き出しは使わない: 同じときに出る いきものの セリフ(ほめことば等)を
-  /// 上書きしてしまうため。
-  void _maybeShowBadges() {
-    if (!_isFront) return;
-    final fresh = c.awardNewBadges();
-    if (fresh.isEmpty) return;
-    showToast(
+  /// はじめはトーストだったが、気づきにくかったので進化と同じ出し方にした。
+  bool _maybeShowBadges() {
+    if (!_isFront) return false;
+    _badgeNotice.addAll(c.awardNewBadges());
+    if (_badgeNotice.isEmpty) return false;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showBadgeNotice());
+    return true;
+  }
+
+  /// まだ知らせていないバッジ。渡した直後に別の画面が開いたとき
+  /// (「あそぶ」でゲームを開いた瞬間など)は、ホームに戻るまで持ち越す。
+  final _badgeNotice = <BadgeDef>[];
+
+  Future<void> _showBadgeNotice() async {
+    if (!_isFront || _badgeNotice.isEmpty) return;
+    final fresh = [..._badgeNotice];
+    _badgeNotice.clear();
+    final before = s.badges.length - fresh.length;
+    final opened = [
+      for (final page in coloringPages)
+        if (page.unlockBadges > before && page.unlockBadges <= s.badges.length)
+          page,
+    ];
+    final lines = [
+      if (fresh.length > 1)
+        // 多いときは名前を並べすぎない(版を上げた直後は まとめて入る)
+        [
+          for (final b in fresh.take(4)) '${b.emoji} ${b.name}',
+          if (fresh.length > 4) 'ほか ${fresh.length - 4}こ',
+        ].join('\n'),
+      '+${fresh.length * badgeRewardCoins} コイン!',
+      if (opened.isNotEmpty) '🖍️ ひみつの ぬりえが ひらいたよ!',
+    ];
+    await showCelebrate(
       context,
-      fresh.length == 1
-          ? '${fresh.single.emoji} バッジ げっと!「${fresh.single.name}」'
-          : '🏅 バッジを ${fresh.length}こ げっと!',
+      sfx: c.sfx,
+      emoji: fresh.length == 1 ? fresh.single.emoji : '🏅',
+      title: fresh.length == 1
+          ? 'バッジ げっと!\n「${fresh.single.name}」'
+          : 'バッジを ${fresh.length}こ げっと!',
+      desc: lines.join('\n'),
     );
+    if (!mounted) return;
+    // 知らせの間 待たせていた 進化・おみやげを つづけて出す
+    await _checkEvolve();
+    _maybeShowGift();
   }
 
   void _maybeShowGift() {
-    _maybeShowBadges();
+    // バッジの知らせを出すときは、閉じてから おみやげを見る(重ねない)
+    if (_maybeShowBadges()) return;
     if (!_isFront) return;
     final gift = c.takePendingGift();
     if (gift == null) return;
@@ -713,6 +750,12 @@ class _HomeScreenState extends State<HomeScreen>
     padding: const EdgeInsets.all(12),
     child: Row(
       children: [
+        // バッジちょう(§17)は左上、その右にコイン
+        _BadgeButton(
+          count: s.badges.length,
+          onTap: () => showBadgeModal(context, c),
+        ),
+        const SizedBox(width: 8),
         StatPill('🪙 ${s.coins}'),
         const SizedBox(width: 8),
         // ボタンの列は、入りきらないときだけ全体を縮める。幅 320 の端末や
@@ -795,16 +838,6 @@ class _HomeScreenState extends State<HomeScreen>
                 pattern: _patternImage,
               ),
             ),
-          ),
-        ),
-        // バッジちょう(§17)。いきものより前に置く: 回遊してきた いきものの
-        // タッチ範囲に隠れて、押せなくなるのを防ぐ(小さい端末で起きやすい)。
-        Positioned(
-          right: 12,
-          top: 6,
-          child: _BadgeButton(
-            count: s.badges.length,
-            onTap: () => showBadgeModal(context, c),
           ),
         ),
         Positioned.fill(child: ParticleField(key: _particleKey)),
@@ -951,7 +984,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 }
 
-/// ステージ右上の「バッジちょう」ボタン。もらった数をそえる。
+/// 画面左上の「バッジちょう」ボタン。もらった数をそえる。
 class _BadgeButton extends StatelessWidget {
   final int count;
   final VoidCallback onTap;

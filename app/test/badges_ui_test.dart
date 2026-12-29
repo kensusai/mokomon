@@ -32,24 +32,55 @@ void main() {
     expect(c.state.badges, {'hatch'});
     expect(c.state.coins, 10 + badgeRewardCoins);
     await tester.pump();
-    expect(find.text('🐣 バッジ げっと!「たまごが かえった」'), findsOneWidget);
+    // 進化と同じ お祝いの画面で知らせる(トーストは気づきにくかった)
+    expect(find.text('バッジ げっと!\n「たまごが かえった」'), findsOneWidget);
+    expect(find.text('+$badgeRewardCoins コイン!'), findsOneWidget);
+    await tester.tap(find.text('わーい!'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('わーい!'), findsNothing);
     await drainTimers(tester);
   });
 
-  testWidgets('the badge button stays tappable while the creature is on it', (
+  testWidgets('several badges at once are told in one notice', (tester) async {
+    await bootApp(
+      tester,
+      state: GameState()
+        ..stage = 1
+        ..coins = 500
+        ..badges = {'king1', 'paint1', 'game1'},
+      freshBadges: true,
+    );
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pump();
+    // たまご+おかねもち で 5こに とどき、ひみつの ぬりえが ひらく
+    expect(find.text('バッジを 2こ げっと!'), findsOneWidget);
+    expect(find.textContaining('ひみつの ぬりえが ひらいたよ!'), findsOneWidget);
+    await drainTimers(tester);
+  });
+
+  testWidgets('a badge earned while opening a game is told after coming back', (
     tester,
   ) async {
-    // 小さい端末では、いきものの タッチ範囲が ボタンに かさなる
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 568);
+    tester.view.physicalSize = const Size(900, 1600);
     addTearDown(tester.view.reset);
-    await bootApp(tester, state: GameState()..stage = 1);
-    final button = find.byKey(const ValueKey('badge-button'));
-    for (var i = 0; i < 12; i++) {
-      // 回遊のどの位置でも、ボタンの まんなかは ボタン自身に当たる
-      expect(button.hitTestable(), findsOneWidget, reason: 'step $i');
-      await tester.pump(const Duration(seconds: 1));
-    }
+    final c = await bootApp(tester, state: GameState()..stage = 1);
+    expect(c.state.badges, isNot(contains('game1')));
+    await tester.tap(find.text('あそぶ'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('ペアさがし'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(c.state.badges, contains('game1'));
+    expect(find.text('わーい!'), findsNothing, reason: 'ゲームの上には出さない');
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump();
+    expect(find.textContaining('バッジ げっと!'), findsOneWidget);
     await drainTimers(tester);
   });
 

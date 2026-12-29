@@ -30,10 +30,10 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('gameRegistry (docs/review-findings.md #89)', () {
-    test('lists 20 games with unique keys and titles', () {
-      expect(gameRegistry, hasLength(20));
-      expect(gameRegistry.map((g) => g.key).toSet(), hasLength(20));
-      expect(gameRegistry.map((g) => g.title).toSet(), hasLength(20));
+    test('lists 21 games with unique keys and titles', () {
+      expect(gameRegistry, hasLength(21));
+      expect(gameRegistry.map((g) => g.key).toSet(), hasLength(21));
+      expect(gameRegistry.map((g) => g.title).toSet(), hasLength(21));
     });
 
     for (final entry in gameRegistry) {

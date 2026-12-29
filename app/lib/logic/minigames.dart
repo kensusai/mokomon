@@ -1205,15 +1205,25 @@ class RhythmGame {
   /// 報酬コイン(あたり1回=1コイン)。
   int get reward => hits;
 
-  /// ビート [i] の間隔(ms)。600ms から 420ms まで直線的に加速する。
-  static int intervalMsAt(int i) => 600 - (180 * i) ~/ (rhythmBeats - 1);
+  /// ビート [i] の間隔(ms)。650ms から 480ms まで直線的に加速する
+  /// (600→420 は こどもFB「むずかしすぎ」で ゆるめた)。
+  static int intervalMsAt(int i) => 650 - (170 * i) ~/ (rhythmBeats - 1);
+
+  /// 光が移った直後、この時間までは「ひとつ前のパッド」へのタッチを
+  /// 見のがす。少し遅れただけのタッチが 次のビートのミスになり、
+  /// 立て直せなくなるのを防ぐ。
+  static const lateTapGraceMs = 220;
 
   /// 光ってから [msSinceLit] ms 後に [pad] をタッチ。
   /// 正しいパッドなら得点(光ってから150ms以内は perfect)。1ビートにつき
   /// 受け付けるのは最初の1タッチだけで、ちがうパッドならそのビートはミスになる
   /// (全パッドの同時連打で満点になるのを防ぐ。docs/review-findings.md #105)。
+  /// ただし、ひとつ前のパッドへの遅れたタッチは数えない([lateTapGraceMs])。
   RhythmTap tap(int pad, int msSinceLit) {
     if (finished || _consumed) return RhythmTap.ignored;
+    final late =
+        beat > 0 && pad == pads[beat - 1] && msSinceLit <= lateTapGraceMs;
+    if (late) return RhythmTap.ignored;
     _consumed = true;
     if (pad != pads[beat]) return RhythmTap.wrongPad;
     hits++;

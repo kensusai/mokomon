@@ -5,8 +5,11 @@ library;
 import 'dart:math';
 import 'dart:ui';
 
-/// 1セッションでなぞる形の数
+/// 「なぞってかこう」1回でなぞる形の数
 const traceShapesPerSession = 3;
+
+/// 「なぞって ひらがな」1回でなぞる字の数
+const traceKanaPerSession = 10;
 
 /// 判定: ターゲット点から この距離以内に線が通れば「なぞれた」
 const traceHitDistance = 26.0;
@@ -15,8 +18,8 @@ const traceHitDistance = 26.0;
 /// (網羅的 switch なので、書き忘れるとコンパイルが通らない)。
 ///
 /// かたち(ほし・ハートなど)は閉じた輪郭、ひらがなは一筆で書ける字の
-/// 「書く線」(書きはじめから書きおわりまで)。ひらがなは勉強っぽく見せず、
-/// かたちに まぜて出す(docs/game-design.md §5)。
+/// 「書く線」(書きはじめから書きおわりまで)。かたちは「なぞってかこう」、
+/// ひらがなは「なぞって ひらがな」で出す(docs/game-design.md §5)。
 enum TraceShape {
   star,
   heart,
@@ -30,7 +33,10 @@ enum TraceShape {
   no(kana: 'の', word: 'のみもの', emoji: '🥤'),
   te(kana: 'て', word: 'て', emoji: '✋'),
   ro(kana: 'ろ', word: 'ろけっと', emoji: '🚀'),
-  n(kana: 'ん', word: 'ぱん', emoji: '🍞');
+  n(kana: 'ん', word: 'ぱん', emoji: '🍞'),
+  hi(kana: 'ひ', word: 'ひこうき', emoji: '✈️'),
+  so(kana: 'そ', word: 'そら', emoji: '☁️'),
+  ru(kana: 'る', word: 'かえる', emoji: '🐸');
 
   const TraceShape({this.kana, this.word, this.emoji});
 
@@ -161,6 +167,31 @@ Path _shapePath(TraceShape shape) {
         ..cubicTo(90, 140, 130, 100, 160, 112)
         ..cubicTo(185, 125, 175, 190, 205, 195)
         ..cubicTo(225, 198, 238, 175, 246, 152);
+    case TraceShape.hi:
+      return Path()
+        ..moveTo(55, 42)
+        ..lineTo(128, 42)
+        ..cubicTo(85, 75, 55, 130, 75, 175)
+        ..cubicTo(98, 228, 165, 228, 183, 150)
+        ..cubicTo(190, 115, 192, 75, 192, 40)
+        ..cubicTo(205, 55, 230, 80, 252, 97);
+    case TraceShape.so:
+      return Path()
+        ..moveTo(90, 38)
+        ..lineTo(200, 38)
+        ..lineTo(55, 120)
+        ..lineTo(245, 105)
+        ..cubicTo(170, 110, 110, 130, 110, 165)
+        ..cubicTo(110, 200, 170, 210, 225, 208);
+    case TraceShape.ru:
+      return Path()
+        ..moveTo(80, 38)
+        ..lineTo(208, 38)
+        ..lineTo(68, 125)
+        ..cubicTo(130, 90, 238, 95, 238, 155)
+        ..cubicTo(238, 200, 170, 218, 125, 212)
+        ..cubicTo(85, 205, 85, 170, 125, 170)
+        ..cubicTo(150, 170, 165, 185, 150, 197);
   }
 }
 
@@ -212,33 +243,35 @@ double traceCoverage(List<Offset> targets, List<Offset> strokePoints) {
   return hits / targets.length;
 }
 
-/// カバー率 → 星(1〜3)とコイン。
-(int stars, int coins) traceScore(double coverage) {
-  if (coverage >= 0.85) return (3, 4);
-  if (coverage >= 0.55) return (2, 3);
+/// カバー率 → 星(1〜3)とコイン。[kana] のときは字の数が多いので、
+/// 1字あたりのコインを へらす(10字で最大20。ほかのゲームと そろえる)。
+(int stars, int coins) traceScore(double coverage, {bool kana = false}) {
+  if (coverage >= 0.85) return (3, kana ? 2 : 4);
+  if (coverage >= 0.55) return (2, kana ? 1 : 3);
   return (1, 1);
 }
 
-/// 1回のあそび(形を [traceShapesPerSession] こ、じゅんばんに なぞる)の進行。
+/// 1回のあそび(形や字を じゅんばんに なぞる)の進行。
 ///
 /// 画面は線の入力と表示だけを持ち、どの形をなぞるか・星とコインの合計・
 /// おわりの判定はここが持つ(ほかのミニゲームの Game クラスと同じ分担。
 /// docs/review-findings.md #109)。
 class TraceSession {
   /// [shapes] を渡すとその順でなぞる(テスト用)。省略時は [rng] で
-  /// [traceShapesPerSession] こを かぶりなしで選ぶ。
-  TraceSession({List<TraceShape>? shapes, Random? rng})
-    : shapes = shapes ?? _draw(rng ?? Random());
+  /// かぶりなしに選ぶ: [kana] なら ひらがな [traceKanaPerSession] こ、
+  /// そうでなければ かたち [traceShapesPerSession] こ。
+  TraceSession({List<TraceShape>? shapes, this.kana = false, Random? rng})
+    : shapes = shapes ?? _draw(kana, rng ?? Random());
 
-  /// かたちとひらがなを、どちらも1つ以上まぜて選ぶ。ひらがなだけだと
-  /// 勉強っぽくなり、かたちだけだと字に出会えないため。
-  static List<TraceShape> _draw(Random rng) {
-    final figures = TraceShape.figures..shuffle(rng);
-    final kanas = TraceShape.kanas..shuffle(rng);
-    final rest = [...figures.skip(1), ...kanas.skip(1)]..shuffle(rng);
-    return [figures.first, kanas.first, ...rest.take(traceShapesPerSession - 2)]
-      ..shuffle(rng);
+  static List<TraceShape> _draw(bool kana, Random rng) {
+    final pool = (kana ? TraceShape.kanas : TraceShape.figures)..shuffle(rng);
+    return pool
+        .take(kana ? traceKanaPerSession : traceShapesPerSession)
+        .toList();
   }
+
+  /// 「なぞって ひらがな」か(コインの数が変わる)。
+  final bool kana;
 
   final List<TraceShape> shapes;
 
@@ -262,6 +295,7 @@ class TraceSession {
   int judge(List<Offset> strokePoints) {
     final (stars, earned) = traceScore(
       traceCoverage(traceTargets(current), strokePoints),
+      kana: kana,
     );
     starsEarned.add(stars);
     coins += earned;
