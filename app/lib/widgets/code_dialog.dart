@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../logic/game_controller.dart';
+import '../screens/parents_screen.dart';
+import 'parent_gate.dart';
 import 'toast.dart';
 import 'ui_kit.dart';
 
@@ -134,8 +136,29 @@ class _CodeDialogBodyState extends State<_CodeDialogBody> {
           label: 'とじる',
           onTap: () => Navigator.of(context).pop(),
         ),
+        // おとな向けの情報への入口。おとなの確認(かけ算)の後ろに置く(§18)。
+        TextButton(
+          key: const ValueKey('parents-entry'),
+          onPressed: _openParents,
+          child: const Text(
+            'おとなのかたへ',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: ink2Color,
+            ),
+          ),
+        ),
       ],
     );
+  }
+
+  Future<void> _openParents() async {
+    final passed = await showParentGate(context);
+    if (!passed || !mounted) return;
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ParentsScreen()));
   }
 
   Widget _bigButton({

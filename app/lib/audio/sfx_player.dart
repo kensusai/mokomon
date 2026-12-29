@@ -33,6 +33,28 @@ class SfxPlayer {
   final _rng = Random();
 
   AudioPlayer _createPlayer() => (playerFactory ?? AudioPlayer.new)();
+
+  /// 音の出し方の設定。iPhone では消音スイッチに従う(soloAmbient)。
+  ///
+  /// audioplayers の既定(playback)は消音スイッチがオンでも鳴る。ゲームの音は
+  /// 消音スイッチに従うのが iPhone の慣習で、こども向けアプリとして親が
+  /// 扱いやすい。Android は既定のまま(メディア音量で鳴り、マナーモードの
+  /// 影響を受けない)。
+  static AudioContext get audioContext => AudioContext(
+    iOS: AudioContextIOS(category: AVAudioSessionCategory.soloAmbient),
+  );
+
+  /// [audioContext] を全プレイヤーに適用する。起動時に1回よぶ。
+  /// 失敗しても既定の設定で鳴るだけなので、アプリは止めない。
+  Future<void> configureAudioSession() async {
+    if (_isFlutterTest || kIsWeb) return;
+    try {
+      await AudioPlayer.global.setAudioContext(audioContext);
+    } catch (e) {
+      debugPrint('audio context failed: $e');
+    }
+  }
+
   bool get _disabled => playerFactory == null && _isFlutterTest;
 
   AudioPlayer? _bgm;

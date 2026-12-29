@@ -32,6 +32,7 @@ Future<void> main() async {
   final album = await AlbumStore().load();
   final controller = GameController(state, store, album: album)
     ..startDecayTimer();
+  await controller.sfx.configureAudioSession();
   controller.sfx.startBgm();
   runApp(MokomonApp(controller: controller));
 }
