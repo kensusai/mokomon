@@ -43,6 +43,8 @@
 
 - Dependabot(`.github/dependabot.yml`)で pub と GitHub Actions を週次チェック
 - メジャー更新は1つずつ、検証とセットで取り込む(CLAUDE.md の最新化ポリシーに従う)
+- 第三者のアクション(`subosito/flutter-action`)はコミット SHA で固定する(行末のコメントに版を書く。Dependabot は SHA とコメントを一緒に更新する)。タグは後から別のコミットへ付け替えられるため、署名鍵を扱うジョブで使うものは固定しておく。GitHub 公式の `actions/*` はメジャー版のタグ参照のまま
+- Pages へのデプロイは `concurrency: pages` で直列にする(連続 push で古いビルドが後から公開されるのを防ぐ)
 
 ## ブランチ保護(リモート作成後に設定)
 
