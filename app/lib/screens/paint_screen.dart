@@ -7,31 +7,12 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/sound_synth.dart';
+import '../data/palette.dart';
 import '../logic/flood_fill.dart';
 import '../logic/game_controller.dart';
 import '../widgets/creature_painter.dart';
 import '../widgets/game_overlays.dart';
 import '../widgets/ui_kit.dart';
-
-/// ブラシ16色(こどもFBで増量。くろ・あか・あお等を追加)
-const _palette = [
-  0xFFFF6EA6,
-  0xFFFFAB49,
-  0xFFFFD23E,
-  0xFF34C98E,
-  0xFF54B9FF,
-  0xFF9B8CFF,
-  0xFF8D6748,
-  0xFFFFFFFF,
-  0xFF3A3F52,
-  0xFFF4442E,
-  0xFF2D71E5,
-  0xFF2E9E6B,
-  0xFFA8E063,
-  0xFF9CE8FF,
-  0xFFFFC7DC,
-  0xFFB9C2D0,
-];
 
 /// 体色6色(プロトタイプ BODY_COLORS)
 const _bodyColors = [
@@ -92,7 +73,7 @@ class _Stamp extends _PaintOp {
 
 class _PaintScreenState extends State<PaintScreen> {
   var _tool = _Tool.brush;
-  var _brush = _palette.first;
+  var _brush = paintPalette.first;
   var _stamp = _stamps.first;
 
   /// 基本スタンプ+おみやげで解放された限定スタンプ(docs §14)。
@@ -667,7 +648,7 @@ class _PaintScreenState extends State<PaintScreen> {
   );
 
   Widget _paletteRows() => _swatchRow(
-    _palette,
+    paintPalette,
     34,
     selected: _brush,
     onTap: (c) {
@@ -685,38 +666,12 @@ class _PaintScreenState extends State<PaintScreen> {
     double size, {
     int? selected,
     required void Function(int) onTap,
-  }) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      alignment: WrapAlignment.center,
-      children: [
-        for (final c in colors)
-          GestureDetector(
-            onTap: () => onTap(c),
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: Color(c),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 3),
-                boxShadow: [
-                  if (selected == c)
-                    const BoxShadow(color: inkColor, spreadRadius: 3)
-                  else
-                    const BoxShadow(
-                      color: shadowInk,
-                      blurRadius: 10,
-                      offset: Offset(0, 3),
-                    ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
+  }) => ColorSwatches(
+    colors: colors,
+    size: size,
+    selected: selected,
+    onTap: onTap,
+  );
 }
 
 /// 模様レイヤー(baseImage+線+スタンプ)を体パスでクリップして描く。

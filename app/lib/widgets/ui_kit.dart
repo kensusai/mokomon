@@ -349,6 +349,55 @@ class ChoiceCard extends StatelessWidget {
   );
 }
 
+/// まるい色見本の列(おえかき・ぬりえのパレット)。入りきらなければ折り返す。
+/// えらんでいる色([selected])は こい ふちどりで示す。
+class ColorSwatches extends StatelessWidget {
+  final List<int> colors;
+  final double size;
+  final int? selected;
+  final void Function(int argb) onTap;
+  const ColorSwatches({
+    super.key,
+    required this.colors,
+    required this.size,
+    required this.onTap,
+    this.selected,
+  });
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    alignment: WrapAlignment.center,
+    children: [
+      for (final c in colors)
+        GestureDetector(
+          key: ValueKey('swatch-$c'),
+          onTap: () => onTap(c),
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: Color(c),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: [
+                if (selected == c)
+                  const BoxShadow(color: inkColor, spreadRadius: 3)
+                else
+                  const BoxShadow(
+                    color: shadowInk,
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 /// グリッドセルの中身を、セルに収まらない時だけ全体を縮めて収める。
 ///
 /// グリッドのセル高さは「幅÷アスペクト比」で決まるが、中身(絵文字+文字)の

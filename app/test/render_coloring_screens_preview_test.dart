@@ -1,0 +1,89 @@
+// 開発用プレビュー: ぬりえまわりの画面を PNG に書き出して目視確認する。
+// MOKOMON_PREVIEW_DIR が未設定ならスキップされる(CIでは走らない)。
+// テスト環境には絵文字フォントが無いので、絵文字は出ない(配置の確認用)。
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mokomon/data/coloring_pages.dart';
+import 'package:mokomon/data/palette.dart';
+import 'package:mokomon/models/album.dart';
+import 'package:mokomon/models/coloring.dart';
+import 'package:mokomon/models/game_state.dart';
+
+import 'helpers.dart';
+
+void main() {
+  final dir = Platform.environment['MOKOMON_PREVIEW_DIR'];
+
+  testWidgets('render coloring screens', (tester) async {
+    if (dir == null) {
+      markTestSkipped('MOKOMON_PREVIEW_DIR not set');
+      return;
+    }
+    await loadAppFont();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.reset);
+
+    Future<void> shot(String name) async {
+      final view = tester.binding.renderViews.first;
+      final layer = view.debugLayer! as OffsetLayer;
+      await tester.runAsync(() async {
+        final image = await layer.toImage(
+          Offset.zero & view.size,
+          pixelRatio: 2,
+        );
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+
+    final album = Album();
+    for (var i = 0; i < coloringPages.length; i++) {
+      album.addPicture(
+        ColoringWork(
+          pageKey: coloringPages[i].key,
+          colors: sampleColoring(coloringPages[i], paintPalette, i),
+          savedAtMs: i,
+        ),
+      );
+    }
+    final state = GameState()
+      ..stage = 2
+      ..framed = album.pictures[3];
+    await bootApp(tester, state: state, album: album);
+    await tester.pump(const Duration(milliseconds: 300));
+    await shot('home_framed');
+
+    await tester.tap(find.text('🖼️'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('album-tab-pictures')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('picture-1')));
+    await tester.pump();
+    await shot('album_pictures');
+    await tester.tap(find.text('とじる'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.tap(find.text('おえかき'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot('paint_chooser');
+
+    final page = coloringPages[1];
+    await tester.tap(find.byKey(ValueKey('choose-coloring-${page.key}')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final rect = tester.getRect(find.byKey(const ValueKey('coloring-canvas')));
+    await tester.tapAt(rect.center);
+    await tester.pump();
+    await shot('coloring_screen');
+    await drainTimers(tester);
+  });
+}
