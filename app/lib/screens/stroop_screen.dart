@@ -90,23 +90,18 @@ class _StroopScreenState extends State<StroopScreen>
     );
   }
 
-  Widget _colorPad(int i) => Material(
+  Widget _colorPad(int i) => ChoiceCard(
     key: ValueKey('stroop-$i'),
     color: Color(stroopColors[i].$2),
-    borderRadius: BorderRadius.circular(20),
-    elevation: 3,
     shadowColor: Color(stroopColors[i].$2).withValues(alpha: 0.5),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: () => choose(i),
-      child: Center(
-        child: Text(
-          stroopColors[i].$1,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
+    onTap: () => choose(i),
+    child: Center(
+      child: Text(
+        stroopColors[i].$1,
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
         ),
       ),
     ),

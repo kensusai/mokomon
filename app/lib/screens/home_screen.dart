@@ -160,9 +160,8 @@ class _HomeScreenState extends State<HomeScreen>
   /// 放置中のひとりごと(最後の操作から20〜32秒ごと)。単調さ対策(こどもFB)。
   /// ホームへのタッチのたびに呼び直して「放置」を数え直す(#101)。
   void _scheduleIdleChatter() {
-    _idleTimer?.cancel();
-    _idleTimer = Timer(Duration(milliseconds: 20000 + _rng.nextInt(12000)), () {
-      if (!mounted) return;
+    cancelLater(_idleTimer);
+    _idleTimer = later(Duration(milliseconds: 20000 + _rng.nextInt(12000)), () {
       if (!_isFront) {
         // 別画面の最中は鳴かない(リズムタッチ中に鳴き声が混ざる等)
       } else if (s.stage == 0) {
@@ -181,9 +180,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     c.removeListener(_onStateChanged);
-    _hintTimer?.cancel();
-    _sparkleTimer?.cancel();
-    _idleTimer?.cancel();
+    _sparkleTimer?.cancel(); // 繰り返しの Timer.periodic。一発の遅延は TimerBagMixin が止める
     _patternImage?.dispose();
     super.dispose();
   }
@@ -323,10 +320,11 @@ class _HomeScreenState extends State<HomeScreen>
       _hintSeq++;
       _hintAlign = _speechAlign();
     });
-    _hintTimer?.cancel();
-    _hintTimer = Timer(const Duration(milliseconds: 2600), () {
-      if (mounted) setState(() => _hintVisible = false);
-    });
+    cancelLater(_hintTimer);
+    _hintTimer = later(
+      const Duration(milliseconds: 2600),
+      () => setState(() => _hintVisible = false),
+    );
   }
 
   // ---------- interactions ----------

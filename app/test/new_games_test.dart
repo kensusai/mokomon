@@ -92,14 +92,14 @@ void main() {
 
   group('TraceGame (なぞってかこう)', () {
     test('targets are sampled along every shape', () {
-      for (final key in traceShapeKeys) {
-        final t = traceTargets(key);
-        expect(t.length, greaterThanOrEqualTo(26), reason: key);
+      for (final shape in TraceShape.values) {
+        final t = traceTargets(shape);
+        expect(t.length, greaterThanOrEqualTo(26), reason: shape.name);
       }
     });
 
     test('coverage: tracing the shape scores high, scribble scores low', () {
-      final targets = traceTargets('circle');
+      final targets = traceTargets(TraceShape.circle);
       // 完璧になぞった(ターゲットそのもの)
       expect(traceCoverage(targets, targets), 1.0);
       // 中央にぐちゃぐちゃ描いただけ
@@ -114,6 +114,40 @@ void main() {
       expect(traceScore(0.6), (2, 3));
       expect(traceScore(0.2), (1, 1));
     });
+
+    test('a session draws 3 different shapes', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final s = TraceSession(rng: Random(seed));
+        expect(s.shapes, hasLength(traceShapesPerSession));
+        expect(s.shapes.toSet(), hasLength(traceShapesPerSession));
+      }
+    });
+
+    test(
+      'a session adds up stars and coins, and ends after the last shape',
+      () {
+        final s = TraceSession(
+          shapes: const [TraceShape.circle, TraceShape.heart, TraceShape.star],
+        );
+        expect(s.current, TraceShape.circle);
+        // 1つめ: ぴったりなぞる → ★3・4コイン
+        expect(s.judge(traceTargets(TraceShape.circle)), 3);
+        expect(s.finished, isFalse);
+        s.advance();
+        expect(s.index, 1);
+        expect(s.current, TraceShape.heart);
+        // 2つめ: すみっこに点を打っただけ → ★1・1コイン
+        expect(s.judge(const [Offset(5, 5)]), 1);
+        s.advance();
+        // 3つめ
+        expect(s.judge(traceTargets(TraceShape.star)), 3);
+        expect(s.finished, isFalse, reason: 'さいごの形も advance するまでは表示中');
+        s.advance();
+        expect(s.finished, isTrue);
+        expect(s.totalStars, 7);
+        expect(s.coins, 9);
+      },
+    );
   });
 
   group('BalloonGame (ふうせんわり)', () {

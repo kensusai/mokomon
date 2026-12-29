@@ -16,7 +16,16 @@ class OrderScreen extends StatefulWidget {
   /// テストで並びを固定するフック。
   final OrderGame? game;
 
-  const OrderScreen({super.key, required this.controller, this.game});
+  /// テストで経過時間を決めるフック。本物の Stopwatch は widget test の
+  /// 仮想時間に従わないため(docs/review-findings.md #106)。
+  final Stopwatch? stopwatch;
+
+  const OrderScreen({
+    super.key,
+    required this.controller,
+    this.game,
+    this.stopwatch,
+  });
 
   @override
   State<OrderScreen> createState() => _OrderScreenState();
@@ -25,7 +34,7 @@ class OrderScreen extends StatefulWidget {
 class _OrderScreenState extends State<OrderScreen>
     with TimerBagMixin<OrderScreen>, MistakeGameOverMixin<OrderScreen> {
   late final _game = widget.game ?? OrderGame();
-  final _watch = Stopwatch();
+  late final _watch = widget.stopwatch ?? Stopwatch();
   var _ended = false;
   var _coins = 0;
 
@@ -104,23 +113,17 @@ class _OrderScreenState extends State<OrderScreen>
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 250),
       opacity: done ? 0.25 : 1,
-      child: Material(
+      child: ChoiceCard(
         key: ValueKey('order-$i'),
         color: done ? ownedTint : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        elevation: 3,
-        shadowColor: shadowInk,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => _tap(i),
-          child: Center(
-            child: Text(
-              '${_game.cells[i]}',
-              style: const TextStyle(
-                fontSize: 40,
-                fontWeight: FontWeight.w800,
-                color: inkColor,
-              ),
+        onTap: () => _tap(i),
+        child: Center(
+          child: Text(
+            '${_game.cells[i]}',
+            style: const TextStyle(
+              fontSize: 40,
+              fontWeight: FontWeight.w800,
+              color: inkColor,
             ),
           ),
         ),

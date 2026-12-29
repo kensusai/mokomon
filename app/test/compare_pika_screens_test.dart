@@ -71,6 +71,31 @@ void main() {
     await drainTimers(tester);
   });
 
+  testWidgets('pika: slower reactions pay +2 and +1', (tester) async {
+    final c = stage1Controller();
+    final game = PikaGame(rng: Random(1));
+    final watch = FakeStopwatch();
+    await pumpScreen(
+      tester,
+      PikaScreen(controller: c, game: game, stopwatch: watch),
+    );
+
+    Future<void> tapAfter(int reactionMs) async {
+      await tester.pump(const Duration(milliseconds: 2700));
+      watch.elapsedMs = reactionMs;
+      await tester.tap(find.byKey(const ValueKey('pika-lamp')));
+      await tester.pump();
+    }
+
+    await tapAfter(500);
+    expect(find.text('いいね! +2コイン!'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tapAfter(900);
+    expect(find.text('タッチ! +1コイン!'), findsOneWidget);
+    expect(game.reward, 3);
+    await drainTimers(tester);
+  });
+
   testWidgets('pika: flying every round ends with the encouraging button', (
     tester,
   ) async {

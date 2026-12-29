@@ -11,10 +11,14 @@ const traceShapesPerSession = 3;
 /// 判定: ターゲット点から この距離以内に線が通れば「なぞれた」
 const traceHitDistance = 26.0;
 
+/// なぞる形。足すときは [traceShapePath] の switch に輪郭を書く
+/// (網羅的 switch なので、書き忘れるとコンパイルが通らない)。
+enum TraceShape { star, heart, circle, moon, lightning }
+
 /// 形の定義(300x300座標系)。
-Path traceShapePath(String key) {
-  switch (key) {
-    case 'star':
+Path traceShapePath(TraceShape shape) {
+  switch (shape) {
+    case TraceShape.star:
       final path = Path();
       for (var i = 0; i < 10; i++) {
         final r = i.isEven ? 110.0 : 48.0;
@@ -23,7 +27,7 @@ Path traceShapePath(String key) {
         i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
       }
       return path..close();
-    case 'heart':
+    case TraceShape.heart:
       return Path()
         ..moveTo(150, 250)
         ..cubicTo(60, 185, 30, 120, 55, 75)
@@ -31,7 +35,7 @@ Path traceShapePath(String key) {
         ..cubicTo(160, 40, 220, 30, 245, 75)
         ..cubicTo(270, 120, 240, 185, 150, 250)
         ..close();
-    case 'moon':
+    case TraceShape.moon:
       return Path()
         ..moveTo(190, 40)
         ..arcToPoint(
@@ -45,7 +49,7 @@ Path traceShapePath(String key) {
           clockwise: true,
         )
         ..close();
-    case 'lightning':
+    case TraceShape.lightning:
       return Path()
         ..moveTo(170, 30)
         ..lineTo(95, 165)
@@ -54,17 +58,15 @@ Path traceShapePath(String key) {
         ..lineTo(205, 130)
         ..lineTo(155, 130)
         ..close();
-    default: // circle
+    case TraceShape.circle:
       return Path()
         ..addOval(Rect.fromCircle(center: const Offset(150, 150), radius: 105));
   }
 }
 
-const traceShapeKeys = ['star', 'heart', 'circle', 'moon', 'lightning'];
-
 /// 形の輪郭上のターゲット点(等間隔サンプル)。
-List<Offset> traceTargets(String key, {int count = 28}) {
-  final metrics = traceShapePath(key).computeMetrics().toList();
+List<Offset> traceTargets(TraceShape shape, {int count = 28}) {
+  final metrics = traceShapePath(shape).computeMetrics().toList();
   final total = metrics.fold(0.0, (a, m) => a + m.length);
   final targets = <Offset>[];
   var step = total / count;
@@ -115,4 +117,51 @@ double traceCoverage(List<Offset> targets, List<Offset> strokePoints) {
   if (coverage >= 0.85) return (3, 4);
   if (coverage >= 0.55) return (2, 3);
   return (1, 1);
+}
+
+/// 1回のあそび(形を [traceShapesPerSession] こ、じゅんばんに なぞる)の進行。
+///
+/// 画面は線の入力と表示だけを持ち、どの形をなぞるか・星とコインの合計・
+/// おわりの判定はここが持つ(ほかのミニゲームの Game クラスと同じ分担。
+/// docs/review-findings.md #109)。
+class TraceSession {
+  /// [shapes] を渡すとその順でなぞる(テスト用)。省略時は全種類から
+  /// かぶりなしで [traceShapesPerSession] こを [rng] で選ぶ。
+  TraceSession({List<TraceShape>? shapes, Random? rng})
+    : shapes =
+          shapes ??
+          ([
+            ...TraceShape.values,
+          ]..shuffle(rng ?? Random())).take(traceShapesPerSession).toList();
+
+  final List<TraceShape> shapes;
+
+  /// いま なぞっている形の番号(0はじまり)。
+  var index = 0;
+  final starsEarned = <int>[];
+  var coins = 0;
+
+  /// さいごの形まで [advance] した。
+  bool get finished => index >= shapes.length;
+
+  /// いま なぞる形。[finished] のあとは さいごの形を返す(おわりの画面の裏で
+  /// 描きつづけるため)。
+  TraceShape get current => shapes[min(index, shapes.length - 1)];
+
+  int get totalStars => starsEarned.fold(0, (a, b) => a + b);
+
+  /// いまの形を [strokePoints](なぞった線の点。画の区切りは問わない)で採点し、
+  /// 星とコインを足す。もらえた星(1〜3)を返す。次の形へは [advance] で進む
+  /// (結果を見せる間は同じ形を出しておくため、分けている)。
+  int judge(List<Offset> strokePoints) {
+    final (stars, earned) = traceScore(
+      traceCoverage(traceTargets(current), strokePoints),
+    );
+    starsEarned.add(stars);
+    coins += earned;
+    return stars;
+  }
+
+  /// 次の形へ進む。
+  void advance() => index++;
 }

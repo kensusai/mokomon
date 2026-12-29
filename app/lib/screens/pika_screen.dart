@@ -20,7 +20,16 @@ class PikaScreen extends StatefulWidget {
   /// テストで seeded ゲームを注入するためのフック。
   final PikaGame? game;
 
-  const PikaScreen({super.key, required this.controller, this.game});
+  /// テストで経過時間を決めるフック。本物の Stopwatch は widget test の
+  /// 仮想時間に従わないため(docs/review-findings.md #106)。
+  final Stopwatch? stopwatch;
+
+  const PikaScreen({
+    super.key,
+    required this.controller,
+    this.game,
+    this.stopwatch,
+  });
 
   @override
   State<PikaScreen> createState() => _PikaScreenState();
@@ -29,7 +38,7 @@ class PikaScreen extends StatefulWidget {
 class _PikaScreenState extends State<PikaScreen>
     with TimerBagMixin<PikaScreen> {
   late final _game = widget.game ?? PikaGame();
-  final _watch = Stopwatch();
+  late final _watch = widget.stopwatch ?? Stopwatch();
   var _phase = _PikaPhase.waiting;
   var _ended = false;
 

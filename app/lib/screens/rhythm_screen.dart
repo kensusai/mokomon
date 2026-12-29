@@ -28,7 +28,16 @@ class RhythmScreen extends StatefulWidget {
   /// テストで seeded ゲームを注入するためのフック。
   final RhythmGame? game;
 
-  const RhythmScreen({super.key, required this.controller, this.game});
+  /// テストで経過時間を決めるフック。本物の Stopwatch は widget test の
+  /// 仮想時間に従わないため(docs/review-findings.md #106)。
+  final Stopwatch? stopwatch;
+
+  const RhythmScreen({
+    super.key,
+    required this.controller,
+    this.game,
+    this.stopwatch,
+  });
 
   @override
   State<RhythmScreen> createState() => _RhythmScreenState();
@@ -37,7 +46,7 @@ class RhythmScreen extends StatefulWidget {
 class _RhythmScreenState extends State<RhythmScreen>
     with TimerBagMixin<RhythmScreen> {
   late final _game = widget.game ?? RhythmGame();
-  final _watch = Stopwatch();
+  late final _watch = widget.stopwatch ?? Stopwatch();
   var _phase = _Phase.ready;
   var _perfect = false; // 直前のあたりが「ぴったり」だったか(★演出)
 

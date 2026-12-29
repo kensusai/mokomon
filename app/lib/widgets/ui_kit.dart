@@ -319,20 +319,28 @@ class ChoiceCard extends StatelessWidget {
   final double elevation;
   final Widget child;
 
+  /// カードの地の色。既定は白。押し終わったセルの色がえ・色つきパッドに使う。
+  final Color color;
+
+  /// 影の色。既定は共通の [shadowInk]。
+  final Color shadowColor;
+
   const ChoiceCard({
     super.key,
     required this.onTap,
     this.radius = 20,
     this.elevation = 3,
+    this.color = Colors.white,
+    this.shadowColor = shadowInk,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: color,
     borderRadius: BorderRadius.circular(radius),
     elevation: elevation,
-    shadowColor: shadowInk,
+    shadowColor: shadowColor,
     child: InkWell(
       borderRadius: BorderRadius.circular(radius),
       onTap: onTap,

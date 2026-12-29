@@ -21,7 +21,10 @@ mixin TimerBagMixin<T extends StatefulWidget> on State<T> {
   /// [d] 後に [fn] を呼ぶ。画面が破棄されていれば発火しない。
   /// 発火した Timer はリストから取り除く。取り除かないと、HomeScreen の
   /// ように長生きする State で参照が無制限に溜まる(docs/review-findings.md #29)。
-  void later(Duration d, VoidCallback fn) {
+  ///
+  /// 戻り値は [cancelLater] に渡す取り消し用のハンドル。張り直しが要らない
+  /// 遅延では捨ててよい。
+  Timer later(Duration d, VoidCallback fn) {
     late final Timer t;
     t = Timer(d, () {
       _timers.remove(t);
@@ -29,6 +32,15 @@ mixin TimerBagMixin<T extends StatefulWidget> on State<T> {
       fn();
     });
     _timers.add(t);
+    return t;
+  }
+
+  /// [later] で張った遅延を取り消す。「前のを取り消して張り直す」遅延
+  /// (吹き出しを消す・放置を数え直す)のための口。null と発火済みは無視する。
+  void cancelLater(Timer? timer) {
+    if (timer == null) return;
+    timer.cancel();
+    _timers.remove(timer);
   }
 
   @override

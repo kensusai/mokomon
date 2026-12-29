@@ -134,6 +134,29 @@ void main() {
     expect(find.text('ぜんぶ おせた! +16 コイン!'), findsOneWidget);
   });
 
+  for (final (seconds, coins) in [(15, 10), (25, 6)]) {
+    testWidgets('order: finishing in ${seconds}s pays $coins coins', (
+      tester,
+    ) async {
+      final c = stage1Controller();
+      final game = OrderGame(rng: Random(3));
+      final watch = FakeStopwatch();
+      await pumpScreen(
+        tester,
+        OrderScreen(controller: c, game: game, stopwatch: watch),
+      );
+      watch.elapsedMs = seconds * 1000;
+      for (var n = 1; n <= 9; n++) {
+        await tester.tap(
+          find.byKey(ValueKey('order-${game.cells.indexOf(n)}')),
+        );
+        await tester.pump();
+      }
+      expect(find.text('ぜんぶ おせた! +$coins コイン!'), findsOneWidget);
+      expect(c.state.coins, 10 + coins);
+    });
+  }
+
   testWidgets('odd-one: tapping during the victory delay plays no wrong sfx', (
     tester,
   ) async {

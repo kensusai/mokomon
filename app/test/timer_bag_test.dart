@@ -32,6 +32,24 @@ void main() {
     expect(state.pendingTimers, 0);
   });
 
+  testWidgets('cancelLater stops a pending timer and drops it from the bag', (
+    tester,
+  ) async {
+    // 張り直しが要る遅延(ホームの吹き出し・ひとりごと)のための取り消し口
+    // (docs/review-findings.md #108)。
+    await tester.pumpWidget(const _Host());
+    final state = tester.state<_HostState>(find.byType(_Host));
+
+    final first = state.later(const Duration(seconds: 1), () => state.fired++);
+    state.cancelLater(first);
+    expect(state.pendingTimers, 0);
+    state.cancelLater(null); // まだ張っていないときも呼べる
+    state.later(const Duration(seconds: 1), () => state.fired += 10);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(state.fired, 10); // 取り消した方は発火しない
+  });
+
   testWidgets('pending timers are cancelled on dispose', (tester) async {
     await tester.pumpWidget(const _Host());
     final state = tester.state<_HostState>(find.byType(_Host));

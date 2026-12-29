@@ -100,6 +100,39 @@ class FakeAudioPlayer extends Fake implements AudioPlayer {
   Future<void> dispose() async => calls.add('dispose');
 }
 
+/// 経過時間をテストが決める Stopwatch。
+///
+/// 本物の Stopwatch は widget test の仮想時間に従わず、経過がほぼ 0ms のままに
+/// なる。時間で点が変わる画面(リズムタッチ/ぴかっとタッチ/じゅんばんタッチ)の
+/// `stopwatch:` に渡し、[elapsedMs] を書き換えて各分岐に届かせる
+/// (docs/review-findings.md #106)。reset() では [elapsedMs] を戻さない
+/// (画面が計りはじめに reset するため、テストが決めた値を保つ)。
+class FakeStopwatch implements Stopwatch {
+  FakeStopwatch([this.elapsedMs = 0]);
+
+  int elapsedMs;
+  var _running = false;
+
+  @override
+  bool get isRunning => _running;
+  @override
+  void start() => _running = true;
+  @override
+  void stop() => _running = false;
+  @override
+  void reset() {}
+  @override
+  int get elapsedMilliseconds => elapsedMs;
+  @override
+  int get elapsedMicroseconds => elapsedMs * 1000;
+  @override
+  Duration get elapsed => Duration(milliseconds: elapsedMs);
+  @override
+  int get elapsedTicks => elapsedMs * 1000;
+  @override
+  int get frequency => 1000000;
+}
+
 /// なでなでの6%💨判定を出さない決定的Random(フレーク防止)。
 class NoPuffRandom implements Random {
   @override

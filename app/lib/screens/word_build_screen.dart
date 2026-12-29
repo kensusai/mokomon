@@ -123,23 +123,18 @@ class _WordBuildScreenState extends State<WordBuildScreen>
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 250),
       opacity: used ? 0.25 : 1,
-      child: Material(
+      child: ChoiceCard(
         key: ValueKey('word-$i'),
         color: used ? ownedTint : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        elevation: 3,
-        shadowColor: shadowInk,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => _tap(i),
-          child: Center(
-            child: Text(
-              _game.cells[i],
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: inkColor,
-              ),
+        radius: 18,
+        onTap: () => _tap(i),
+        child: Center(
+          child: Text(
+            _game.cells[i],
+            style: const TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: inkColor,
             ),
           ),
         ),

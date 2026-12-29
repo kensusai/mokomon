@@ -29,6 +29,33 @@ void main() {
     expect(c.state.coins, 30); // 10 + 20
   });
 
+  testWidgets('rhythm: only a tap within 150ms shows the perfect star', (
+    tester,
+  ) async {
+    final c = stage1Controller();
+    final game = RhythmGame(rng: Random(2));
+    final watch = FakeStopwatch();
+    await pumpScreen(
+      tester,
+      RhythmScreen(controller: c, game: game, stopwatch: watch),
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+
+    watch.elapsedMs = 300; // おそめ: あたりだが ぴったりではない
+    await tester.tap(find.byKey(ValueKey('rhythm-${game.pads[0]}')));
+    await tester.pump();
+    expect(game.hits, 1);
+    expect(find.text('★ ぴったり!'), findsNothing);
+    await tester.pump(Duration(milliseconds: RhythmGame.intervalMsAt(0)));
+
+    watch.elapsedMs = 100; // ひかって すぐ
+    await tester.tap(find.byKey(ValueKey('rhythm-${game.pads[1]}')));
+    await tester.pump();
+    expect(game.hits, 2);
+    expect(find.text('★ ぴったり!'), findsOneWidget);
+    await drainTimers(tester);
+  });
+
   testWidgets('rhythm: wrong pads earn nothing and end with encouragement', (
     tester,
   ) async {

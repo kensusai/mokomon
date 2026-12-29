@@ -18,7 +18,10 @@ void main() {
     final c = stage1Controller();
     await pumpScreen(
       tester,
-      TraceScreen(controller: c, shapes: const ['circle', 'heart', 'star']),
+      TraceScreen(
+        controller: c,
+        shapes: const [TraceShape.circle, TraceShape.heart, TraceShape.star],
+      ),
     );
 
     for (var round = 0; round < 3; round++) {
@@ -39,7 +42,10 @@ void main() {
     final c = stage1Controller();
     await pumpScreen(
       tester,
-      TraceScreen(controller: c, shapes: const ['circle', 'heart', 'star']),
+      TraceScreen(
+        controller: c,
+        shapes: const [TraceShape.circle, TraceShape.heart, TraceShape.star],
+      ),
     );
 
     await tester.drag(find.byType(CustomPaint).first, const Offset(20, 0));

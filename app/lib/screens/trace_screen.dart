@@ -16,7 +16,7 @@ class TraceScreen extends StatefulWidget {
   final GameController controller;
 
   /// テストで形の順番を固定するフック。
-  final List<String>? shapes;
+  final List<TraceShape>? shapes;
 
   const TraceScreen({super.key, required this.controller, this.shapes});
 
@@ -26,45 +26,26 @@ class TraceScreen extends StatefulWidget {
 
 class _TraceScreenState extends State<TraceScreen>
     with TimerBagMixin<TraceScreen> {
-  late final List<String> _shapes =
-      widget.shapes ??
-      ([
-        ...traceShapeKeys,
-      ]..shuffle(Random())).take(traceShapesPerSession).toList();
-  var _shapeIndex = 0;
+  late final _session = TraceSession(shapes: widget.shapes);
 
   /// なぞった線(1画ごとの点列)。指を置くたびに新しい画を始める。
   final _strokes = <List<Offset>>[];
-  final _starsEarned = <int>[];
-  var _coins = 0;
-  var _ended = false;
   int? _lastStars; // 直前の判定結果(★表示用)
-
-  String get _currentShape => _shapes[_shapeIndex];
 
   void _judge() {
     // 採点は点の集合で見るので、画の区切りは関係ない
-    final coverage = traceCoverage(traceTargets(_currentShape), [
-      for (final stroke in _strokes) ...stroke,
-    ]);
-    final (stars, coins) = traceScore(coverage);
+    final stars = _session.judge([for (final stroke in _strokes) ...stroke]);
     widget.controller.sfx.play(
       stars >= 3 ? Sfx.happy : (stars == 2 ? Sfx.pop : Sfx.tap),
     );
-    setState(() {
-      _starsEarned.add(stars);
-      _coins += coins;
-      _lastStars = stars;
-    });
+    setState(() => _lastStars = stars);
     later(const Duration(milliseconds: 900), () {
       setState(() {
         _lastStars = null;
         _strokes.clear();
-        if (_shapeIndex + 1 >= _shapes.length) {
-          widget.controller.finishMinigame(_coins);
-          _ended = true;
-        } else {
-          _shapeIndex++;
+        _session.advance();
+        if (_session.finished) {
+          widget.controller.finishMinigame(_session.coins);
         }
       });
     });
@@ -77,17 +58,16 @@ class _TraceScreenState extends State<TraceScreen>
       topColor: const Color(0xFFE8E4FF),
       bottomColor: const Color(0xFFFFF3E0),
       overlays: [
-        if (_ended)
+        if (_session.finished)
           GameEndOverlay(
             emoji: '🏆',
-            result:
-                '${'⭐' * _starsEarned.fold(0, (a, b) => a + b)}\n+$_coins コイン!',
+            result: '${'⭐' * _session.totalStars}\n+${_session.coins} コイン!',
           ),
       ],
       children: [
         const SizedBox(height: 6),
         Text(
-          '${_shapeIndex + 1} / ${_shapes.length}  てんせんを なぞってね',
+          '${min(_session.index, _session.shapes.length - 1) + 1} / ${_session.shapes.length}  てんせんを なぞってね',
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
@@ -117,7 +97,7 @@ class _TraceScreenState extends State<TraceScreen>
                     ),
                     child: CustomPaint(
                       painter: _TracePainter(
-                        shapeKey: _currentShape,
+                        shape: _session.current,
                         strokes: _strokes,
                       ),
                     ),
@@ -160,9 +140,9 @@ class _TraceScreenState extends State<TraceScreen>
 
 /// 点線ターゲット+なぞり線の描画(300x300座標系)。
 class _TracePainter extends CustomPainter {
-  final String shapeKey;
+  final TraceShape shape;
   final List<List<Offset>> strokes;
-  _TracePainter({required this.shapeKey, required this.strokes});
+  _TracePainter({required this.shape, required this.strokes});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -171,7 +151,7 @@ class _TracePainter extends CustomPainter {
 
     // ターゲットの点線(サンプル点を丸で)
     final dot = Paint()..color = const Color(0xFFB9C2D0);
-    for (final p in traceTargets(shapeKey, count: 60)) {
+    for (final p in traceTargets(shape, count: 60)) {
       canvas.drawCircle(p, 4, dot);
     }
 
