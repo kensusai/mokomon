@@ -72,6 +72,7 @@ lib/
 | `showPaintChooser` / `ColoringScreen` / `ColoringPainter` / `FramedPicture` | widgets/paint_chooser.dart, screens/coloring_screen.dart, widgets/coloring_painter.dart, widgets/framed_picture.dart | ぬりえ(docs/game-design.md §16)。入口のえらぶ画面・塗る画面・絵の描画・ホームのがくぶち。塗る操作(どの部分か・もどす)は `logic/coloring_game.dart` の `ColoringSession` が持ち、画面はタップ位置を 300x300 の座標に直して渡すだけ |
 | `ColorSwatches` | widgets/ui_kit.dart | まるい色見本の列(おえかき・ぬりえ共通)。色は `data/palette.dart` の `paintPalette` |
 | `showBadgeModal` | widgets/badge_sheet.dart | バッジちょう(docs/game-design.md §17)。一覧は `data/badges.dart`、条件は `logic/badges.dart` の `earnedBadgeKeys`(いま満たしているものを返す純粋な関数)。渡すのは `GameController.awardNewBadges()` で、ホームが前に出ているときに画面から呼ぶ |
+| `showParentGate` / `ParentsScreen` | widgets/parent_gate.dart, screens/parents_screen.dart | おとなのかたへ(docs/game-design.md §18)。おとな向けの情報や外部への案内を足すときは、必ずこの確認の後ろに置く |
 | `CreaturePainter` / `EggPainter` | widgets/ | いきもの・たまご描画(300x300座標系) |
 | `CreatureView` | widgets/creature_view.dart | 浮遊・グロー・オーラ・タップアニメ込みの表示 |
 | `CreatureWanderer` | widgets/creature_wanderer.dart | ホームのステージ内回遊(種族ごとの軌道は logic/creature_motion.dart が計算)。たまごは固定表示 |

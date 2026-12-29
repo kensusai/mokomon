@@ -670,7 +670,7 @@
 - 問題: OFL 1.1 はフォント再配布時に著作権表示とライセンス文の同梱を求めるが、`assets/fonts/OFL.txt` はアセットにも `LicenseRegistry` にも登録されていない。同じビルドが GitHub Pages と APK Releases で公開されている。リポジトリ自体の LICENSE も未決のまま。
 - 根拠: `grep -n OFL app/pubspec.yaml` 0件、`grep -rn LicenseRegistry app/lib` 0件。ローカル build/web の `assets/NOTICES` に M PLUS / Open Font のエントリ無し。`gh api repos/<owner>/mokomon` は `"license":null, "visibility":"public"`。
 - 提案: `main()` で `LicenseRegistry.addLicense` に OFL.txt を登録し(OFL.txt を assets に追加)、ライセンス表示への導線を用意する。リポジトリの LICENSE は方針を決めて追加する。
-- ステータス: 対応済み(OFL.txt を assets に入れ、`registerBundledLicenses` で LicenseRegistry に登録。テスト追加。リポジトリの LICENSE とアプリ内のライセンス表示への導線は、ストア公開準備で決める — 2026-12-29 ユーザー判断。docs/store-release.md のチェックリストに追記)
+- ステータス: 対応済み(OFL.txt を assets に入れ、`registerBundledLicenses` で LicenseRegistry に登録。テスト追加。リポジトリの LICENSE は付けないと決定(すべての権利を保持。README に明記)。アプリ内のライセンス表示への導線は「おとなのかたへ」の画面に実装 — 2026-12-29)
 
 ## 75. `loadCode` が失敗時にも状態を途中まで書き換える
 - 重大度: 中

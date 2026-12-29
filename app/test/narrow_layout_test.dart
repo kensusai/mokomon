@@ -11,6 +11,7 @@ import 'package:mokomon/models/album.dart';
 import 'package:mokomon/models/coloring.dart';
 import 'package:mokomon/logic/trace_game.dart';
 import 'package:mokomon/models/game_state.dart';
+import 'package:mokomon/screens/parents_screen.dart';
 import 'package:mokomon/screens/trace_screen.dart';
 import 'package:mokomon/widgets/game_overlays.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -140,6 +141,24 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'ぬりえの画面');
       expect(find.text('できた!'), findsOneWidget);
       await drainTimers(tester);
+    });
+
+    testWidgets('parent gate and parents page fit at $label', (tester) async {
+      useScreen(tester, size.width, size.height);
+      await bootApp(tester, state: GameState()..stage = 1);
+      await tester.tap(find.text('💾'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.byKey(const ValueKey('parents-entry')));
+      await tester.tap(find.byKey(const ValueKey('parents-entry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull, reason: 'おとなの確認');
+      expect(find.byKey(const ValueKey('gate-ok')), findsOneWidget);
+      await drainTimers(tester);
+
+      await pumpScreen(tester, const ParentsScreen());
+      expect(tester.takeException(), isNull, reason: 'おとなのかたへ');
     });
 
     testWidgets('badge book fits at $label', (tester) async {

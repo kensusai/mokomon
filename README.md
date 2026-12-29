@@ -49,3 +49,7 @@ flutter run -d iphone        # 候補が1台なら名前の一部で指定でき
 cd app
 flutter analyze && flutter test
 ```
+
+## ライセンス
+
+LICENSE は付けていません(すべての権利を保持します)。コードは公開していますが、再配布や改変版の配布は許可していません。同梱フォント(M PLUS Rounded 1c)は SIL Open Font License 1.1 です(`app/assets/fonts/OFL.txt`)。
