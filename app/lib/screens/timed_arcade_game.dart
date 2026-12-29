@@ -73,7 +73,7 @@ mixin TimedArcadeGameMixin<T extends StatefulWidget> on State<T> {
           onBack: () => Navigator.of(context).pop(),
         ),
       if (phase == ArcadePhase.ended)
-        GameEndOverlay(emoji: '🎉', result: '+$gameScore コイン げっと!'),
+        GameEndOverlay.reward(reward: gameScore, emoji: '🎉', zeroEmoji: '🐢'),
     ];
   }
 

@@ -164,7 +164,11 @@ class GameController extends ChangeNotifier {
 
   /// ミニゲームクリアの共通報酬: コイン+獲得分、happy+12、xp+10。
   /// docs/game-design.md §5。
+  ///
+  /// [coins] が 0 以下なら何も与えない(音も鳴らさない)。0コインは「クリア」
+  /// ではなく、なにもせずに終えても育ってしまうため(docs/review-findings.md #104)。
   void finishMinigame(int coins) {
+    if (coins <= 0) return;
     state.coins += coins;
     state.happy = min(100, state.happy + 12);
     state.xp += 10;

@@ -7,6 +7,8 @@ import 'package:mokomon/logic/minigames.dart';
 import 'package:mokomon/models/game_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -23,6 +25,24 @@ void main() {
       expect(c.state.coins, 17);
       expect(c.state.happy, 100);
       expect(c.state.xp, 10);
+    });
+
+    // 0コインは「クリア」ではない: なにもせずに おわっても そだつ ぬけみちを ふさぐ
+    // (docs/review-findings.md #104)。
+    test('a 0-coin finish gives no happy, xp or jingle', () {
+      final rec = RecordingSfx();
+      final c = GameController(
+        GameState()
+          ..stage = 1
+          ..happy = 50,
+        SaveStore(),
+        sfx: rec.sfx,
+      );
+      c.finishMinigame(0);
+      expect(c.state.coins, 10);
+      expect(c.state.happy, 50);
+      expect(c.state.xp, 0);
+      expect(rec.players.expand((p) => p.playedBytes), isEmpty);
     });
   });
 

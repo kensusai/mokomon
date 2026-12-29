@@ -33,6 +33,16 @@ void main() {
       }
     });
 
+    // 正解がいつも「まんなかの数」だと、けいさんしなくても当てられる(review-findings #84)。
+    test('the answer is not always the middle choice', () {
+      final ranks = <int>{};
+      for (var seed = 0; seed < 60; seed++) {
+        final g = MathGame(rng: Random(seed));
+        ranks.add(([...g.choices]..sort()).indexOf(g.answer));
+      }
+      expect(ranks, {0, 1, 2});
+    });
+
     test('wrong answers count mistakes and 3 fail the game', () {
       final g = MathGame(rng: Random(1));
       final wrong = g.choices.indexWhere((n) => n != g.answer);

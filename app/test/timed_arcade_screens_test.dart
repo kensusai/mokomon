@@ -64,37 +64,44 @@ void main() {
     expect(c.state.coins, 13);
   });
 
-  testWidgets('whack: countdown starts the game and time-up pays the score', (
-    tester,
-  ) async {
-    final c = stage1Controller();
-    late WhackGame game;
-    await pumpScreen(
-      tester,
-      WhackScreen(
-        controller: c,
-        gameFactory: () {
-          game = WhackGame(rng: Random(1))..timeLeft = 2;
-          return game;
-        },
-      ),
-    );
+  testWidgets(
+    'whack: countdown starts the game; a 0-point time-up pays nothing',
+    (tester) async {
+      final c = stage1Controller();
+      late WhackGame game;
+      await pumpScreen(
+        tester,
+        WhackScreen(
+          controller: c,
+          gameFactory: () {
+            game = WhackGame(rng: Random(1))..timeLeft = 2;
+            return game;
+          },
+        ),
+      );
 
-    expect(find.text('🔨 もぐらたたき'), findsOneWidget);
-    await tester.tap(find.text('はじめる!'));
-    await tester.pump();
-    expect(find.text('3'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('🔨 もぐらたたき'), findsOneWidget);
+      await tester.tap(find.text('はじめる!'));
+      await tester.pump();
+      expect(find.text('3'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 700));
 
-    expect(find.text('はじめる!'), findsNothing);
-    expect(find.text('⏰ 2'), findsOneWidget);
+      expect(find.text('はじめる!'), findsNothing);
+      expect(find.text('⏰ 2'), findsOneWidget);
 
-    for (var i = 0; i < 45 && !game.finished; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.pump();
-    expect(find.textContaining('コイン げっと!'), findsOneWidget);
-  });
+      for (var i = 0; i < 45 && !game.finished; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump();
+      // いちども たたかずに おわった: 0コインは「ざんねん」で、ごほうびも つかない
+      // (docs/review-findings.md #104)。
+      expect(game.score, 0);
+      expect(find.text('ざんねん! また ちょうせんしてね'), findsOneWidget);
+      expect(find.textContaining('コイン げっと!'), findsNothing);
+      expect(c.state.coins, 10);
+      expect(c.state.xp, 0);
+    },
+  );
 }

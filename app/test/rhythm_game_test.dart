@@ -42,13 +42,29 @@ void main() {
     expect(g.reward, 2, reason: 'あたり1回=1コイン');
   });
 
-  test('wrong pad does not score and the beat can still be hit', () {
+  test('a wrong pad misses the beat: the right pad no longer scores on it', () {
     final g = RhythmGame(rng: Random(2));
     final wrong = (g.pads[0] + 1) % rhythmPads;
     expect(g.tap(wrong, 100), RhythmTap.wrongPad);
     expect(g.hits, 0);
-    expect(g.tap(g.pads[0], 200), RhythmTap.hit);
-    expect(g.hits, 1);
+    expect(g.tap(g.pads[0], 200), RhythmTap.ignored);
+    expect(g.hits, 0);
+    g.nextBeat();
+    expect(g.tap(g.pads[1], 200), RhythmTap.hit, reason: 'つぎのビートは とれる');
+  });
+
+  // 4つのパッドを同時に連打すれば満点、にならないこと(review-findings #105)。
+  test('mashing every pad on every beat does not earn a full score', () {
+    final g = RhythmGame(rng: Random(5));
+    while (!g.finished) {
+      for (var pad = 0; pad < rhythmPads; pad++) {
+        g.tap(pad, 100);
+      }
+      g.nextBeat();
+    }
+    expect(g.reward, lessThan(rhythmBeats));
+    // 0番から順にたたくので、あたるのは「0番が光るビート」だけ
+    expect(g.reward, g.pads.where((p) => p == 0).length);
   });
 
   test('finishes after all beats and taps are then ignored', () {

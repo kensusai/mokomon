@@ -573,6 +573,20 @@ const countSets = [
   ('🎈', ['🎁', '🎀']),
 ];
 
+/// かずの3択(れんぞくする3つの数)を、ならびをまぜて返す。
+///
+/// 正解が3つのうち小さい・まんなか・大きいのどれになるかを乱数で決める。
+/// いつも「まんなか」だと、かぞえたり計算したりしなくても当てられるため
+/// (docs/review-findings.md #84)。[min] より小さい数は出さない。
+List<int> _threeChoicesAround(
+  int answer, {
+  required int min,
+  required Random rng,
+}) {
+  final base = max(min, answer - rng.nextInt(3));
+  return [base, base + 1, base + 2]..shuffle(rng);
+}
+
 /// 「かぞえてタッチ」: ちらばった絵文字から対象をかぞえて3択で答える。
 /// ラウンドが進むほど個数が増えて難しくなる。
 class CountGame with MistakeTracker, RoundGuessGame {
@@ -602,8 +616,7 @@ class CountGame with MistakeTracker, RoundGuessGame {
       for (var i = 0; i < answer; i++) target,
       for (var i = answer; i < _itemCount; i++) set.$2[_rng.nextInt(2)],
     ]..shuffle(_rng);
-    final base = answer - 1; // answer は最小2なので base >= 1
-    choices = [base, base + 1, base + 2]..shuffle(_rng);
+    choices = _threeChoicesAround(answer, min: 1, rng: _rng);
   }
 
   /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす(数えなおし可)。
@@ -804,8 +817,7 @@ class MathGame with MistakeTracker, RoundGuessGame {
       }
     }
     answer = isAdd ? a + b : a - b;
-    final base = answer - 1; // answer は最小1なので base >= 0
-    choices = [base, base + 1, base + 2]..shuffle(_rng);
+    choices = _threeChoicesAround(answer, min: 0, rng: _rng);
   }
 
   /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす。
@@ -1166,7 +1178,8 @@ enum RhythmTap { perfect, hit, wrongPad, ignored }
 /// 「リズムタッチ」: ビートに合わせて光るパッドをタッチ(docs/game-design.md §5)。
 /// ビートの進行(いつ光らせるか)は画面側の Timer が持ち、採点と
 /// パッド列・テンポの定義をここで持つ。あたり1回=1コイン(最大20)。
-/// 反射系なのでミス制(3ミスでゲームオーバー)の対象外。
+/// 反射系なのでミス制(3ミスでゲームオーバー)の対象外。ちがうパッドを
+/// たたくと、そのビートだけミスになる。
 class RhythmGame {
   RhythmGame({Random? rng}) {
     final r = rng ?? Random();
@@ -1196,11 +1209,13 @@ class RhythmGame {
   static int intervalMsAt(int i) => 600 - (180 * i) ~/ (rhythmBeats - 1);
 
   /// 光ってから [msSinceLit] ms 後に [pad] をタッチ。
-  /// 正しいパッドなら得点(光ってから150ms以内は perfect)。1ビートにつき1回だけ。
+  /// 正しいパッドなら得点(光ってから150ms以内は perfect)。1ビートにつき
+  /// 受け付けるのは最初の1タッチだけで、ちがうパッドならそのビートはミスになる
+  /// (全パッドの同時連打で満点になるのを防ぐ。docs/review-findings.md #105)。
   RhythmTap tap(int pad, int msSinceLit) {
     if (finished || _consumed) return RhythmTap.ignored;
-    if (pad != pads[beat]) return RhythmTap.wrongPad;
     _consumed = true;
+    if (pad != pads[beat]) return RhythmTap.wrongPad;
     hits++;
     return msSinceLit <= 150 ? RhythmTap.perfect : RhythmTap.hit;
   }

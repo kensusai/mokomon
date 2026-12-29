@@ -76,6 +76,16 @@ void main() {
       }
     });
 
+    // 正解がいつも「まんなかの数」だと、かぞえなくても当てられる(review-findings #84)。
+    test('the answer is not always the middle choice', () {
+      final ranks = <int>{};
+      for (var seed = 0; seed < 60; seed++) {
+        final g = CountGame(rng: Random(seed));
+        ranks.add(([...g.choices]..sort()).indexOf(g.answer));
+      }
+      expect(ranks, {0, 1, 2});
+    });
+
     test('rounds grow in size and pay +3 each, 6 rounds total', () {
       final g = CountGame(rng: Random(2));
       final sizes = <int>[];
