@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'data/album_store.dart';
 import 'data/save_store.dart';
 import 'logic/game_controller.dart';
 import 'screens/home_screen.dart';
@@ -28,7 +29,9 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final store = SaveStore();
   final state = await store.load();
-  final controller = GameController(state, store)..startDecayTimer();
+  final album = await AlbumStore().load();
+  final controller = GameController(state, store, album: album)
+    ..startDecayTimer();
   controller.sfx.startBgm();
   runApp(MokomonApp(controller: controller));
 }

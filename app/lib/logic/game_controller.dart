@@ -5,11 +5,13 @@ import 'package:flutter/foundation.dart';
 
 import '../audio/sfx_player.dart';
 import '../audio/sound_synth.dart';
+import '../data/album_store.dart';
 import '../data/backgrounds.dart';
 import '../data/foods.dart';
 import '../data/items.dart';
 import '../data/save_store.dart';
 import '../data/species.dart';
+import '../models/album.dart';
 import '../models/game_state.dart';
 
 /// たまごタップの結果。3タップ目で孵化する(docs/game-design.md §4)。
@@ -47,12 +49,25 @@ const bigScoreCoins = 20;
 class GameController extends ChangeNotifier {
   /// [sfx] はテスト専用: 偽 AudioPlayer を仕込んだ [SfxPlayer] を注入して
   /// 再生内容を検証できる(docs/review-findings.md #22)。
-  GameController(this.state, this._store, {Random? rng, SfxPlayer? sfx})
-    : _rng = rng ?? Random(),
-      _sfxOverride = sfx;
+  /// [album] は起動時に `AlbumStore.load()` で読んだものを渡す(省略時は空)。
+  GameController(
+    this.state,
+    this._store, {
+    Random? rng,
+    SfxPlayer? sfx,
+    Album? album,
+    AlbumStore? albumStore,
+  }) : _rng = rng ?? Random(),
+       _sfxOverride = sfx,
+       album = album ?? Album(),
+       _albumStore = albumStore ?? AlbumStore();
 
   final GameState state;
   final SaveStore _store;
+
+  /// さくひんアルバム(docs/game-design.md §15)。メインのセーブとは別に保存する。
+  final Album album;
+  final AlbumStore _albumStore;
   final Random _rng;
   final SfxPlayer? _sfxOverride;
   Timer? _decayTimer;
@@ -404,13 +419,48 @@ class GameController extends ChangeNotifier {
   }
 
   /// おえかき: 模様を保存して happy+8 / xp+4(docs/game-design.md §6)。
+  /// 同じ絵をアルバムにも足す(§15)。
   void savePaint(String patternBase64) {
     state.pattern = patternBase64;
+    final added = album.add(
+      AlbumEntry(
+        pattern: patternBase64,
+        species: state.species,
+        stage: state.stage,
+        color: state.color,
+        savedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    if (added) _saveAlbum();
     state.happy = min(100, state.happy + 8);
     state.xp += 4;
     _addSparkle(5);
     sfx.play(Sfx.happy);
     _commit();
+  }
+
+  /// アルバムの [index] の模様を、いまの子に着せる(報酬なし。着せかえる
+  /// だけで育つ抜け道にしない)。範囲外は何もしない。
+  void wearAlbum(int index) {
+    if (index < 0 || index >= album.entries.length) return;
+    state.pattern = album.entries[index].pattern;
+    sfx.play(Sfx.happy);
+    _commit();
+  }
+
+  /// アルバムの [index] の絵を消す。いま着ている模様はそのまま残る。
+  void deleteAlbum(int index) {
+    if (!album.removeAt(index)) return;
+    sfx.play(Sfx.pop);
+    notifyListeners();
+    _saveAlbum();
+  }
+
+  void _saveAlbum() {
+    // メインの保存と同じく、失敗してもアプリは止めない。
+    _albumStore.save(album).catchError((Object e) {
+      debugPrint('album save failed: $e');
+    });
   }
 
   /// おえかき: 模様を消す(報酬なし)。

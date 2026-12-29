@@ -75,6 +75,7 @@ void main() {
     }
     expect(users..sort(), [
       'lib/audio/sfx_player.dart',
+      'lib/data/album_store.dart',
       'lib/data/save_store.dart',
     ]);
   });

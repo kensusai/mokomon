@@ -36,8 +36,8 @@ graph TD
 
 ```
 lib/
-  models/    ドメイン。GameState・進化判定・あいことばcodec。パッケージを import しない(data のマスタは読む)
-  data/      静的マスタ(species/foods/items/backgrounds。色は dart:ui の Color)+ SaveStore(shared_preferences)
+  models/    ドメイン。GameState・進化判定・あいことばcodec・Album(さくひんアルバム)。パッケージを import しない(data のマスタは読む)
+  data/      静的マスタ(species/foods/items/backgrounds。色は dart:ui の Color)+ SaveStore / AlbumStore(shared_preferences)
   logic/     GameController(ChangeNotifier・全状態変更の唯一の入口)+ ミニゲームのロジック(dart:ui の Offset / Path などの値型は使う)
   audio/     SoundSynth(WAV実行時合成)+ SfxPlayer(audioplayers)
   screens/   home / paint / ミニゲーム各画面(*_screen.dart)/ game_registry(あそぶ一覧)/ 画面用 mixin(timer_bag・mistake_game_over・timed_arcade_game)
@@ -48,7 +48,7 @@ lib/
 
 - `models` / `data` / `logic` は UI(`screens/`・`widgets/`・Flutter のウィジェット)を import しない。
 - `models` はパッケージを import しない。静的マスタ(`data/` の species / items / backgrounds)は読んでよく、マスタの色は `dart:ui` の `Color`(値型)で持つ。
-- プラグインを import するのは、それを包む1ファイルだけ: `shared_preferences` は `data/save_store.dart`、`audioplayers` は `audio/sfx_player.dart`。
+- プラグインを import するのは、それを包む1ファイルだけ: `shared_preferences` は `data/save_store.dart` と `data/album_store.dart`、`audioplayers` は `audio/sfx_player.dart`。
 
 `GameController` は `SaveStore` と `SfxPlayer` の具象クラスを直接使う(抽象は挟まない)。テストでは `SfxPlayer(playerFactory: …)` と `SharedPreferences.setMockInitialValues` で差し替えられるので、利用箇所が1つずつの抽象は置いていない。
 
@@ -65,6 +65,7 @@ lib/
 |---|---|---|
 | デザイントークン(`inkColor`/`ink2Color`/各グラデ)・`StatPill`・`CircleIconButton`・`PressableGradient`・`ModalCloseButton`・`MokoModalShell`・`ModalTitle` | widgets/ui_kit.dart | 色・ピル・丸ボタン・押し込みグラデボタン・モーダル外枠の共通部品。**色リテラルや独自ボタンを作る前に必ずここを使う** |
 | `MokoModalShell(header:, body:, footer:)` | widgets/ui_kit.dart | 全ダイアログ共通の外枠。`header`/`footer` は常に画面内に固定表示、`body` だけが画面高さ(`MediaQuery`)に応じて必要な時にスクロールする。新しいダイアログは必ずこの3引数の形で組み立て、操作ボタンは `footer` に置く(こどもFB「ボタンまでスクロールせず見えるように」) |
+| `showAlbumModal` | widgets/album_sheet.dart | さくひんアルバム(docs/game-design.md §15)。マスは保存時の姿の `CreaturePainter` に模様を重ねて描く。模様のデコード画像(`ui.Image`)はマスごとの State が持ち、dispose で解放する。王冠やとげは体の枠の外まで描かれるので、小さめに置いて `ClipRect` で切る |
 | `CreaturePainter` / `EggPainter` | widgets/ | いきもの・たまご描画(300x300座標系) |
 | `CreatureView` | widgets/creature_view.dart | 浮遊・グロー・オーラ・タップアニメ込みの表示 |
 | `CreatureWanderer` | widgets/creature_wanderer.dart | ホームのステージ内回遊(種族ごとの軌道は logic/creature_motion.dart が計算)。たまごは固定表示 |
@@ -119,6 +120,8 @@ lib/
 - 効果音はテスト環境(FLUTTER_TEST)で自動的に無効化される(`audio/sfx_player.dart`)。
 - 経過時間で点が変わる画面(リズムタッチ / ぴかっとタッチ / じゅんばんタッチ)は `stopwatch:` に `FakeStopwatch`(`test/helpers.dart`)を渡してテストする。本物の `Stopwatch` は widget test の仮想時間に従わず、経過がほぼ 0ms のままになる。
 - 層の依存方向は `test/layer_rules_test.dart` が import を調べて確かめる。
+- 見た目を目で確かめたいときは、開発用のプレビューを PNG に書き出す: `cd app && MOKOMON_PREVIEW_DIR=/tmp flutter test test/render_preview_test.dart`(種族・表情・きせかえの一覧)、`test/render_album_preview_test.dart`(アルバムの画面)。環境変数が無いとスキップされるので CI では走らない。テスト環境に絵文字フォントは無いので、絵文字は出ない(配置の確認用)
+- ホーム上部のボタン列は、入りきらないときだけ全体が縮む(`FittedBox`)。幅 320 の端末やコインの桁が多いときに右へはみ出さないため。ボタンを足したら `test/narrow_layout_test.dart` で確かめる
 
 ## パフォーマンス
 

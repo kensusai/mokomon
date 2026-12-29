@@ -11,6 +11,7 @@ import '../data/foods.dart';
 import '../data/species.dart';
 import '../logic/game_controller.dart';
 import '../models/game_state.dart';
+import '../widgets/album_sheet.dart';
 import '../widgets/bg_decor.dart';
 import '../widgets/book_sheet.dart';
 import '../widgets/celebrate_overlay.dart';
@@ -467,6 +468,12 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  /// さくひんアルバム。模様を着せたら、おえかき保存と同じ喜ぶ演出を出す。
+  Future<void> _onAlbumPressed() async {
+    final worn = await showAlbumModal(context, c);
+    if (worn == true && mounted) _celebratePaint();
+  }
+
   /// お絵かき保存の褒め演出: くるっと回る+キラキラ+褒めセリフ。
   void _celebratePaint() {
     _creatureKey.currentState?.flashMood(
@@ -643,17 +650,32 @@ class _HomeScreenState extends State<HomeScreen>
     child: Row(
       children: [
         StatPill('🪙 ${s.coins}'),
-        const Spacer(),
-        _iconButton('📖', _onBookPressed),
         const SizedBox(width: 8),
-        _iconButton('💾', () => showCodeDialog(context, c)),
-        const SizedBox(width: 8),
-        _iconButton('🎵', () {
-          final track = c.cycleBgm();
-          _hint('♪ ${_bgmNames[track]}');
-        }),
-        const SizedBox(width: 8),
-        _iconButton(s.sound ? '🔊' : '🔇', c.toggleSound),
+        // ボタンの列は、入りきらないときだけ全体を縮める。幅 320 の端末や
+        // コインの桁が増えたときに、右へはみ出さないようにするため。
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _iconButton('📖', _onBookPressed),
+                const SizedBox(width: 8),
+                _iconButton('🖼️', _onAlbumPressed),
+                const SizedBox(width: 8),
+                _iconButton('💾', () => showCodeDialog(context, c)),
+                const SizedBox(width: 8),
+                _iconButton('🎵', () {
+                  final track = c.cycleBgm();
+                  _hint('♪ ${_bgmNames[track]}');
+                }),
+                const SizedBox(width: 8),
+                _iconButton(s.sound ? '🔊' : '🔇', c.toggleSound),
+              ],
+            ),
+          ),
+        ),
       ],
     ),
   );
