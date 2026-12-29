@@ -1,10 +1,11 @@
 /// テスト共通ヘルパー(boot/drain/決定的Random/偽AudioPlayer)。
 library;
 
+import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokomon/audio/sfx_player.dart';
@@ -12,6 +13,7 @@ import 'package:mokomon/audio/sound_synth.dart';
 import 'package:mokomon/data/save_store.dart';
 import 'package:mokomon/logic/game_controller.dart';
 import 'package:mokomon/main.dart';
+import 'package:mokomon/models/album.dart';
 import 'package:mokomon/models/game_state.dart';
 
 /// 単一画面を MaterialApp で包んで表示する(ミニゲーム画面テストの共通足場。
@@ -155,6 +157,20 @@ class FixedRandom implements Random {
   bool nextBool() => false;
 }
 
+/// 既定のテスト用フォントは行高が実物より低く、はみ出しを見逃す。アプリの
+/// フォント(M PLUS Rounded 1c)を読み込み、実物に近い行高で確かめる。
+/// 絵文字フォントは環境依存なので読み込まない(絵文字は実機より低く出る)。
+Future<void> loadAppFont() async {
+  final loader = FontLoader('MPLUSRounded1c');
+  for (final weight in ['Bold', 'ExtraBold']) {
+    final bytes = File(
+      'assets/fonts/MPLUSRounded1c-$weight.ttf',
+    ).readAsBytesSync();
+    loader.addFont(Future.value(ByteData.sublistView(bytes)));
+  }
+  await loader.load();
+}
+
 /// アプリ全体を起動してコントローラを返す。
 /// いきものをタップするテストは rng に [NoPuffRandom] を渡して決定的にする。
 /// [sfx] に [RecordingSfx.sfx] を渡すと再生内容を検証できる。
@@ -163,12 +179,14 @@ Future<GameController> bootApp(
   GameState? state,
   Random? rng,
   SfxPlayer? sfx,
+  Album? album,
 }) async {
   final c = GameController(
     state ?? GameState(),
     SaveStore(),
     rng: rng,
     sfx: sfx,
+    album: album,
   );
   await tester.pumpWidget(MokomonApp(controller: c));
   return c;

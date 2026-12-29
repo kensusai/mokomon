@@ -18,7 +18,7 @@ int? _validBg(Object? v) =>
 /// 保存データ由来の模様(base64 PNG)。base64 として不正なら null(=模様なし)
 /// に落とす。素通しするとホーム/おえかきの `base64Decode` が起動のたびに
 /// 同期例外を投げる(docs/review-findings.md #43)。
-String? _validPattern(Object? v) {
+String? validPatternOrNull(Object? v) {
   if (v is! String) return null;
   try {
     base64Decode(v);
@@ -88,7 +88,7 @@ class CreatureSnapshot {
     hunger: ((j['hunger'] ?? 80) as num).toDouble().clamp(0, 100).toDouble(),
     happy: ((j['happy'] ?? 80) as num).toDouble().clamp(0, 100).toDouble(),
     color: (j['color'] ?? 0) as int,
-    pattern: _validPattern(j['pattern']),
+    pattern: validPatternOrNull(j['pattern']),
     equipHead: j['equipHead'] as String?,
     equipFace: j['equipFace'] as String?,
     nickname: j['nickname'] as String?,
@@ -287,7 +287,7 @@ class GameState {
     sound = (j['sound'] ?? true) as bool;
     bgmTrack = (j['bgmTrack'] ?? 0) as int;
     color = (j['color'] ?? speciesList[species].color.toARGB32()) as int;
-    pattern = _validPattern(j['pattern']);
+    pattern = validPatternOrNull(j['pattern']);
     nickname = j['nickname'] as String?;
     bg = _validBg(j['bg']);
     ownedBg = ((j['ownedBg'] as List?)?.cast<String>() ?? []).toSet();

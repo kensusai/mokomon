@@ -1,10 +1,10 @@
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokomon/data/species.dart';
+import 'package:mokomon/models/album.dart';
 import 'package:mokomon/models/game_state.dart';
 import 'package:mokomon/widgets/game_overlays.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,20 +13,6 @@ import 'helpers.dart';
 
 /// 狭い端末でのレイアウト崩れの回帰テスト(docs/review-findings.md #80, #97)。
 ///
-/// 既定のテスト用フォントは行高が実物より低く、はみ出しを見逃す。アプリの
-/// フォント(M PLUS Rounded 1c)を読み込み、実物に近い行高で確かめる。
-/// 絵文字フォントは環境依存なので読み込まない(絵文字は実機より低く出る)。
-Future<void> loadAppFont() async {
-  final loader = FontLoader('MPLUSRounded1c');
-  for (final weight in ['Bold', 'ExtraBold']) {
-    final bytes = File(
-      'assets/fonts/MPLUSRounded1c-$weight.ttf',
-    ).readAsBytesSync();
-    loader.addFont(Future.value(ByteData.sublistView(bytes)));
-  }
-  await loader.load();
-}
-
 /// 画面を [width]x[height] の論理サイズにする(テスト後に戻す)。
 void useScreen(WidgetTester tester, double width, double height) {
   tester.view.devicePixelRatio = 1;
@@ -58,6 +44,43 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         expect(tester.takeException(), isNull, reason: tab);
       }
+      await drainTimers(tester);
+    });
+
+    testWidgets('top bar and a full album fit without overflow at $label', (
+      tester,
+    ) async {
+      useScreen(tester, size.width, size.height);
+      final album = Album();
+      for (var n = 0; n < Album.maxEntries; n++) {
+        album.add(
+          AlbumEntry(
+            pattern: base64Encode([n]),
+            species: n % speciesList.length,
+            stage: 1 + n % kingStage,
+            color: 0xFF7ED9A7,
+            savedAtMs: n,
+          ),
+        );
+      }
+      // コインの桁が多いと左のピルが広がり、右のボタン列が押し出される
+      await bootApp(
+        tester,
+        state: GameState()
+          ..stage = 1
+          ..coins = 99999,
+        album: album,
+      );
+      expect(tester.takeException(), isNull, reason: 'ホームの上のボタン列');
+      await tester.tap(find.text('🖼️'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('album-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('album-delete')));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'アルバム(えらんで すてる かくにん中)');
+      expect(find.text('とじる'), findsOneWidget);
       await drainTimers(tester);
     });
 
