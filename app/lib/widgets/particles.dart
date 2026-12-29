@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 絵文字パーティクルの重ね描き層。プロトタイプの particle() に対応。
 /// 親は `GlobalKey<ParticleFieldState>` 経由で [ParticleFieldState.spawn] を呼ぶ。

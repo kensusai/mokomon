@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokomon/logic/minigames.dart';
 import 'package:mokomon/screens/kana_find_screen.dart';

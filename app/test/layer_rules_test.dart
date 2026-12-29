@@ -31,6 +31,8 @@ void main() {
   bool isUi(String i) =>
       i.contains('/screens/') ||
       i.contains('/widgets/') ||
+      i.startsWith('package:material_ui/') ||
+      i.startsWith('package:cupertino_ui/') ||
       i.startsWith('package:flutter/material.dart') ||
       i.startsWith('package:flutter/widgets.dart') ||
       i.startsWith('package:flutter/cupertino.dart');

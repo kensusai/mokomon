@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 画面下部のトースト。プロトタイプの toast() に対応(2.2秒で消える)。
 /// コイン不足の共通トースト(ショップ2箇所+ごはんで同一文言だったため集約。

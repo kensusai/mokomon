@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../audio/sfx_player.dart';
 import '../audio/sound_synth.dart';

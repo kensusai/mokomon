@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// たまご描画。プロトタイプの #eggG (viewBox 300x300) を移植。
 /// [cracks] はタップ回数(0-2)。[golden] は種族3の金のたまご。

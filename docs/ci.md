@@ -23,7 +23,7 @@
 ## 実行環境
 
 - ランナー: `ubuntu-latest`
-- Flutter: **3.44.6 / stable に固定**(ワークフローの `FLUTTER_VERSION`)。ローカルのバージョンを上げたら同時にこの値を更新する
+- Flutter: **3.50.4 / stable に固定**(ワークフローの `FLUTTER_VERSION`)。ローカルのバージョンを上げたら同時にこの値を更新する
 - Java: Temurin 17(Android ビルドのみ)
 - バージョンマトリクスは組まない(サポート対象は最新 stable のみ)
 

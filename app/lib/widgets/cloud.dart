@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ふわふわ雲(ホーム背景の装飾)。CSS .cloud 相当。
 class Cloud extends StatelessWidget {

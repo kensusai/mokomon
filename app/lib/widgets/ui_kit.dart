@@ -2,7 +2,7 @@
 /// 新しい画面部品を作る前にここを確認すること(docs/frontend.md)。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // ---------- デザイントークン ----------
 

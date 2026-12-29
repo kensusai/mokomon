@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 画面が張った一発 `Timer` をまとめて持ち、`dispose()` で確実にキャンセルする。
 ///

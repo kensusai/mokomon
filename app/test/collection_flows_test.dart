@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokomon/data/save_store.dart';
 import 'package:mokomon/data/species.dart';
@@ -329,7 +329,9 @@ void main() {
     expect(live.length, 1, reason: '保存用の一時イメージも解放される');
 
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-    await tester.pump();
+    // 画面の入れ替え中は、Material が切り替え演出用に全画面のスナップショット
+    // (ui.Image)を一時的に持つ。演出が終わるまで固定時間まつ。
+    await tester.pump(const Duration(seconds: 1));
     expect(live, isEmpty, reason: '画面破棄で最後の1枚も解放される');
   });
 

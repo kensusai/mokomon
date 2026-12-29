@@ -1,6 +1,6 @@
 // ホームのレイアウト: 画面が低い端末(iPhone SE 等)でも、いきものが
 // 下のパネルに隠れないこと(こどもFB: SE でたまごの下がパネルにかぶる)。
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokomon/models/game_state.dart';
 import 'package:mokomon/widgets/creature_view.dart';

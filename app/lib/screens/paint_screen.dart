@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../audio/sound_synth.dart';
 import '../logic/flood_fill.dart';

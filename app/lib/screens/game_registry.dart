@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../widgets/game_chooser.dart';
 import '../widgets/ui_kit.dart';
