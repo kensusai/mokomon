@@ -5,6 +5,7 @@ import '../data/backgrounds.dart';
 import '../data/items.dart';
 import '../data/species.dart';
 import 'coloring.dart';
+import 'play_stats.dart';
 
 /// 進化しきい値(隠しパラメータ)。docs/game-design.md §3。
 /// こどもFB「進化が早すぎる」で 30/80 → 45/120、5段階化で 240(キング)を追加。
@@ -157,6 +158,11 @@ class GameState {
   /// null。いきものごとではなく端末でひとつ。あいことばには含めない。
   ColoringWork? framed;
 
+  /// あそんだ記録と、もらったバッジ(docs/game-design.md §17)。
+  /// 端末ローカルのみ・あいことばに含めない。
+  PlayStats stats = PlayStats();
+  Set<String> badges = {};
+
   Species get currentSpecies => speciesList[species];
   String get displayName =>
       '${currentSpecies.emojis[stage]} ${nickname ?? currentSpecies.names[stage]}';
@@ -267,6 +273,8 @@ class GameState {
     'unlockedStamps': unlockedStamps.toList(),
     'roster': [for (final r in roster) r.toJson()],
     'framed': framed?.toJson(),
+    'stats': stats.toJson(),
+    'badges': badges.toList(),
     'last': DateTime.now().millisecondsSinceEpoch,
   };
 
@@ -304,6 +312,9 @@ class GameState {
     unlockedStamps = ((j['unlockedStamps'] as List?)?.cast<String>() ?? [])
         .toSet();
     framed = ColoringWork.tryParse(j['framed']);
+    stats = PlayStats.parse(j['stats']);
+    final rawBadges = j['badges'];
+    badges = rawBadges is List ? rawBadges.whereType<String>().toSet() : {};
     // 壊れたエントリが1つあっても、他のセーブデータは失わない
     // (docs/review-findings.md #1)。
     roster = [];

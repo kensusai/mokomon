@@ -31,9 +31,9 @@ void main() {
   }
 
   group('coloring pages', () {
-    test('there are 8 pages with unique keys', () {
-      expect(coloringPages, hasLength(8));
-      expect(coloringPages.map((p) => p.key).toSet(), hasLength(8));
+    test('there are 8 pages plus 3 secret ones, with unique keys', () {
+      expect(coloringPages, hasLength(11));
+      expect(coloringPages.map((p) => p.key).toSet(), hasLength(11));
     });
 
     test(

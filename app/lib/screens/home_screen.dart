@@ -13,6 +13,7 @@ import '../logic/game_controller.dart';
 import '../models/game_state.dart';
 import '../data/coloring_pages.dart';
 import '../widgets/album_sheet.dart';
+import '../widgets/badge_sheet.dart';
 import '../widgets/framed_picture.dart';
 import '../widgets/paint_chooser.dart';
 import 'coloring_screen.dart';
@@ -155,6 +156,8 @@ class _HomeScreenState extends State<HomeScreen>
     }
     // 既にしきい値を超えていた場合の追いつき進化
     later(const Duration(milliseconds: 1200), _checkEvolve);
+    // 起動時にすでに条件を満たしているバッジ(版を上げた直後など)を渡す
+    later(const Duration(milliseconds: 1600), _maybeShowBadges);
     _scheduleIdleChatter();
   }
 
@@ -227,7 +230,24 @@ class _HomeScreenState extends State<HomeScreen>
   /// おみやげが発生していたら受け取ってお祝いする(docs §14)。
   /// ミニゲーム等がホームの上に積まれている間は消費せず、復帰後に受け取る
   /// (見えない画面の上にダイアログが被るのを防ぐ。docs/review-findings.md #51)。
+  /// 条件を満たしたバッジを渡して、トーストで知らせる(docs/game-design.md §17)。
+  /// ホームが前に出ているときだけ(ゲームやお店の途中でコインを増やさない)。
+  /// 吹き出しは使わない: 同じときに出る いきものの セリフ(ほめことば等)を
+  /// 上書きしてしまうため。
+  void _maybeShowBadges() {
+    if (!_isFront) return;
+    final fresh = c.awardNewBadges();
+    if (fresh.isEmpty) return;
+    showToast(
+      context,
+      fresh.length == 1
+          ? '${fresh.single.emoji} バッジ げっと!「${fresh.single.name}」'
+          : '🏅 バッジを ${fresh.length}こ げっと!',
+    );
+  }
+
   void _maybeShowGift() {
+    _maybeShowBadges();
     if (!_isFront) return;
     final gift = c.takePendingGift();
     if (gift == null) return;
@@ -433,6 +453,7 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final entry = await showGameChooser(context, gameRegistry);
       if (entry == null || !mounted) return;
+      c.recordGameOpened(entry.key); // バッジの記録(§17)
       // ゲーム中は専用BGM(2曲からランダムでメリハリ)
       c.sfx.playOverrideBgm(_rng.nextBool() ? Sfx.bgmGame : Sfx.bgmGame2);
       await Navigator.of(
@@ -452,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// 「おえかき」: もようがえ か、ぬりえの絵をえらぶ(docs/game-design.md §16)。
   Future<void> _onPaintPressed() async {
     if (_navigating) return;
-    final choice = await showPaintChooser(context);
+    final choice = await showPaintChooser(context, badgeCount: s.badges.length);
     if (!mounted) return;
     switch (choice) {
       case ChoosePattern():
@@ -746,6 +767,14 @@ class _HomeScreenState extends State<HomeScreen>
       children: [
         ...bgDecor(bgThemes[s.effectiveBg].key),
         // かざった ぬりえ(§16)。タッチは下(いきもの)に通す。
+        Positioned(
+          right: 12,
+          top: 6,
+          child: _BadgeButton(
+            count: s.badges.length,
+            onTap: () => showBadgeModal(context, c),
+          ),
+        ),
         if (s.framed case final framed?)
           Positioned(
             left: 14,
@@ -894,6 +923,34 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
+}
+
+/// ステージ右上の「バッジちょう」ボタン。もらった数をそえる。
+class _BadgeButton extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+  const _BadgeButton({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => CircleIconButton(
+    key: const ValueKey('badge-button'),
+    onTap: onTap,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Text('🏅', style: TextStyle(fontSize: 20, height: 1.1)),
+        Text(
+          '$count',
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: inkColor,
+            height: 1,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// 枠なしのカラフルなセリフ表示。seed ごとに色(6色)と

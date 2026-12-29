@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mokomon/data/badges.dart';
 import 'package:mokomon/data/coloring_pages.dart';
 import 'package:mokomon/data/palette.dart';
 import 'package:mokomon/data/species.dart';
@@ -128,13 +129,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: 'えらぶ画面');
       expect(find.text('とじる'), findsOneWidget);
-      await tester.tap(
-        find.byKey(ValueKey('choose-coloring-${coloringPages.last.key}')),
+      // ひみつの絵(鍵つき)も ならんでいる
+      expect(
+        find.byKey(const ValueKey('locked-coloring-onigiri')),
+        findsOneWidget,
       );
+      await tester.tap(find.byKey(const ValueKey('choose-coloring-kaiju')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull, reason: 'ぬりえの画面');
       expect(find.text('できた!'), findsOneWidget);
+      await drainTimers(tester);
+    });
+
+    testWidgets('badge book fits at $label', (tester) async {
+      useScreen(tester, size.width, size.height);
+      await bootApp(
+        tester,
+        state: GameState()
+          ..stage = 1
+          ..badges = {for (final b in badgeDefs.take(7)) b.key},
+      );
+      await tester.tap(find.byKey(const ValueKey('badge-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // いちばん 文が ながい バッジを えらぶ
+      await tester.tap(find.byKey(const ValueKey('badge-gameAll')));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('とじる'), findsOneWidget);
       await drainTimers(tester);
     });
 

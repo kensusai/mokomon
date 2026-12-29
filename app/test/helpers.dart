@@ -13,6 +13,7 @@ import 'package:mokomon/audio/sound_synth.dart';
 import 'package:mokomon/data/save_store.dart';
 import 'package:mokomon/logic/game_controller.dart';
 import 'package:mokomon/main.dart';
+import 'package:mokomon/logic/badges.dart';
 import 'package:mokomon/models/album.dart';
 import 'package:mokomon/models/game_state.dart';
 
@@ -174,15 +175,23 @@ Future<void> loadAppFont() async {
 /// アプリ全体を起動してコントローラを返す。
 /// いきものをタップするテストは rng に [NoPuffRandom] を渡して決定的にする。
 /// [sfx] に [RecordingSfx.sfx] を渡すと再生内容を検証できる。
+///
+/// 開始時点で条件を満たしているバッジ(生まれている、など)は、もう もらって
+/// あることにする。そうしないと、どのテストでも起動直後にバッジの吹き出しと
+/// コインが入ってしまう。バッジをもらうところを見るテストは
+/// [freshBadges] を true にする。
 Future<GameController> bootApp(
   WidgetTester tester, {
   GameState? state,
   Random? rng,
   SfxPlayer? sfx,
   Album? album,
+  bool freshBadges = false,
 }) async {
+  final initial = state ?? GameState();
+  if (!freshBadges) initial.badges.addAll(earnedBadgeKeys(initial));
   final c = GameController(
-    state ?? GameState(),
+    initial,
     SaveStore(),
     rng: rng,
     sfx: sfx,

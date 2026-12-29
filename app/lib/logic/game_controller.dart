@@ -7,6 +7,7 @@ import '../audio/sfx_player.dart';
 import '../audio/sound_synth.dart';
 import '../data/album_store.dart';
 import '../data/backgrounds.dart';
+import '../data/badges.dart';
 import '../data/foods.dart';
 import '../data/items.dart';
 import '../data/save_store.dart';
@@ -14,6 +15,7 @@ import '../data/species.dart';
 import '../models/album.dart';
 import '../models/coloring.dart';
 import '../models/game_state.dart';
+import 'badges.dart';
 
 /// たまごタップの結果。3タップ目で孵化する(docs/game-design.md §4)。
 enum EggTapOutcome { crack, hatched }
@@ -111,6 +113,7 @@ class GameController extends ChangeNotifier {
   void pet() {
     state.happy = min(100, state.happy + 3);
     state.xp += 1;
+    state.stats.pets++;
     _addSparkle(2);
     sfx.playBabble(state.species);
     _commit();
@@ -172,6 +175,7 @@ class GameController extends ChangeNotifier {
     state.hunger = min(100, state.hunger + food.hunger);
     state.happy = min(100, state.happy + food.happy);
     state.xp += food.xp;
+    state.stats.feeds++;
     _addSparkle(3);
     sfx.play(Sfx.munch);
     _commit();
@@ -190,6 +194,7 @@ class GameController extends ChangeNotifier {
     state.xp += 10;
     _addSparkle(6);
     if (coins >= bigScoreCoins) {
+      state.stats.bigScore = true;
       // すごいスコア! 勝利曲でお祝い(終わると元のBGMへ)
       sfx.playOverrideBgm(Sfx.victoryTune, loop: false);
     } else {
@@ -423,6 +428,7 @@ class GameController extends ChangeNotifier {
   /// 同じ絵をアルバムにも足す(§15)。
   void savePaint(String patternBase64) {
     state.pattern = patternBase64;
+    state.stats.paints++;
     final added = album.add(
       AlbumEntry(
         pattern: patternBase64,
@@ -463,6 +469,7 @@ class GameController extends ChangeNotifier {
   void saveColoring(ColoringWork work) {
     if (!album.addPicture(work)) return;
     if (work.complete) {
+      state.stats.coloredPages.add(work.pageKey);
       state.happy = min(100, state.happy + 8);
       state.xp += 4;
       _addSparkle(5);
@@ -477,6 +484,7 @@ class GameController extends ChangeNotifier {
   void framePicture(int index) {
     if (index < 0 || index >= album.pictures.length) return;
     state.framed = album.pictures[index];
+    state.stats.framed = true;
     sfx.play(Sfx.happy);
     _commit();
   }
@@ -552,6 +560,46 @@ class GameController extends ChangeNotifier {
   }
 
   /// 変更を通知し保存する。書き込みは操作のたび(仕様)。
+  /// あそぶ一覧からゲームを開いた(バッジの記録。docs/game-design.md §17)。
+  /// [gameKey] は あそぶ一覧の key。
+  void recordGameOpened(String gameKey) {
+    state.stats.games++;
+    state.stats.playedGames.add(gameKey);
+    _commit();
+  }
+
+  /// ひらがな [kana] を じょうずに(★2 以上で)なぞれた(バッジの記録)。
+  void recordKanaTraced(String kana) {
+    if (!state.stats.tracedKana.add(kana)) return;
+    _commit();
+  }
+
+  /// 条件を満たしたのに まだ渡していないバッジを渡し、渡したものを返す。
+  /// 1つにつき [badgeRewardCoins] コイン。
+  ///
+  /// 操作のたびではなく、ホームが前に出ているときに画面から呼ぶ(渡した
+  /// その場で知らせられるように。ゲームやお店の途中でコインが急に増えない)。
+  /// コインが増えて別のバッジ(おかねもち)の条件を満たすことがあるので、
+  /// 増えなくなるまで見る。
+  List<BadgeDef> awardNewBadges() {
+    final awarded = <BadgeDef>[];
+    while (true) {
+      final fresh = earnedBadgeKeys(state).difference(state.badges);
+      if (fresh.isEmpty) break;
+      for (final key in fresh) {
+        state.badges.add(key);
+        state.coins += badgeRewardCoins;
+        final badge = badgeByKey(key);
+        if (badge != null) awarded.add(badge);
+      }
+    }
+    if (awarded.isNotEmpty) {
+      sfx.play(Sfx.happy);
+      _commit();
+    }
+    return awarded;
+  }
+
   void _commit() {
     notifyListeners();
     // 保存失敗でアプリを止めない。未処理の Future エラーにもしない

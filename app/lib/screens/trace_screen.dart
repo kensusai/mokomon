@@ -40,6 +40,10 @@ class _TraceScreenState extends State<TraceScreen>
     widget.controller.sfx.play(
       stars >= 3 ? Sfx.happy : (stars == 2 ? Sfx.pop : Sfx.tap),
     );
+    final kana = _shape.kana;
+    if (kana != null && stars >= 2) {
+      widget.controller.recordKanaTraced(kana); // バッジの記録(§17)
+    }
     setState(() => _lastStars = stars);
     later(const Duration(milliseconds: 900), () {
       setState(() {
@@ -108,6 +112,7 @@ class _TraceScreenState extends State<TraceScreen>
                     boxShadow: const [cardShadow],
                   ),
                   child: GestureDetector(
+                    key: const ValueKey('trace-canvas'),
                     onPanStart: (d) => setState(
                       () => _strokes.add([d.localPosition * (300 / size)]),
                     ),

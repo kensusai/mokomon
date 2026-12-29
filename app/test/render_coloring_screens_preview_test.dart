@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mokomon/data/badges.dart';
 import 'package:mokomon/data/coloring_pages.dart';
 import 'package:mokomon/data/palette.dart';
 import 'package:mokomon/models/album.dart';
@@ -54,6 +55,7 @@ void main() {
     }
     final state = GameState()
       ..stage = 2
+      ..badges = {for (final b in badgeDefs.take(7)) b.key}
       ..framed = album.pictures[3];
     await bootApp(tester, state: state, album: album);
     await tester.pump(const Duration(milliseconds: 300));
@@ -75,6 +77,23 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await shot('paint_chooser');
+
+    // バッジちょう(7こ もっている状態)
+    await tester.tap(find.text('とじる'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.byKey(const ValueKey('badge-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('badge-gameAll')));
+    await tester.pump();
+    await shot('badge_book');
+    await tester.tap(find.text('とじる'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('おえかき'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     final page = coloringPages[1];
     await tester.tap(find.byKey(ValueKey('choose-coloring-${page.key}')));
