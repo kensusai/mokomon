@@ -13,4 +13,4 @@
 ## 2026-08-01 | bug | agent-ready check(directory structure 検出)
 - 状況: ミニゲーム追加後の区切りで `agent-ready check` を実行したところ、「CLAUDE.md の directory structure が古い(actual [app, prototype])」と指摘されたが、実際にはリポジトリ直下に `docs/`・`skills/` が存在し CLAUDE.md の記述が正しい(誤検出。`update` に従うと正しい記述を壊す)。
 - 提案: 実ディレクトリ検出が `docs`/`skills` を除外している原因(除外リスト・ignore 判定)を修正するか、除外したディレクトリを乖離判定の比較対象からも除外する。
-- ステータス: 未回収
+- ステータス: 反映済み(原因は除外リストではなく比較側だった: CLAUDE.md の箇条書きは注釈付き(`app/` — 説明)なので、生の行を実ディレクトリ名と突き合わせていたため常に不一致になり、生成ディレクトリ(docs/skills)の除外も効いていなかった。`check` の documented 側を「先頭のパストークンの第1セグメント」に正規化し、注釈付き・ネストパス(`src/analyzers/`)の両方を正しく解釈するよう修正。このリポジトリで誤検出が消えることを確認・回帰テスト追加)
