@@ -22,7 +22,7 @@ import 'trace_screen.dart';
 import 'whack_screen.dart';
 import 'word_build_screen.dart';
 
-/// あそぶ20種の一覧(表示順)。docs/game-design.md §5。
+/// あそぶ21種の一覧(表示順)。docs/game-design.md §5。
 /// ゲームを追加するときはここに1行足すだけでよい(選択モーダルの表示と
 /// 画面生成の両方がこの定義を使う。docs/review-findings.md #69)。
 final gameRegistry = <GameEntry>[
@@ -54,6 +54,11 @@ final gameRegistry = <GameEntry>[
     orangeGradient,
     (c) => TraceScreen(controller: c),
   ),
+  // 「なぞってかこう」の ひらがな版(同じ画面。字を10こ なぞる)
+  GameEntry('kanaTrace', '✍️', 'なぞって ひらがな', [
+    Color(0xFFFFA98F),
+    Color(0xFFE8704F),
+  ], (c) => TraceScreen(controller: c, kana: true)),
   GameEntry(
     'puzzle',
     '🧩',

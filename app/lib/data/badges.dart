@@ -22,7 +22,7 @@ const badgeRewardCoins = 20;
 
 /// 「ぜんぶの ゲーム」の目標数。あそぶ一覧(screens/game_registry.dart)の数と
 /// 同じでなければならない(test/badges_test.dart が確かめる)。
-const badgeAllGamesCount = 20;
+const badgeAllGamesCount = 21;
 
 const badgeDefs = [
   // そだてる
@@ -42,7 +42,7 @@ const badgeDefs = [
   BadgeDef('game30', '🕹️', 'ゲーム 30かい', 'ゲームで 30かい あそぼう'),
   BadgeDef('gameAll', '🎪', 'ぜんぶの ゲーム', 'ぜんぶの ゲームで あそぼう'),
   BadgeDef('bigScore', '💯', 'だいせいこう', 'ゲームで 20コイン いじょう とろう'),
-  BadgeDef('kanaAll', '✏️', 'なぞり めいじん', 'ひらがな 8もじを うまく なぞろう'),
+  BadgeDef('kanaAll', '✏️', 'なぞり めいじん', 'ひらがな 11もじを うまく なぞろう'),
   // おせわ・おかいもの
   BadgeDef('pet100', '🤚', 'なでなで 100かい', '100かい なでなで しよう'),
   BadgeDef('feed30', '🍙', 'ごはん 30かい', 'ごはんを 30かい あげよう'),

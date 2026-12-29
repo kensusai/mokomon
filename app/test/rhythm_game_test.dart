@@ -18,9 +18,9 @@ void main() {
     }
   });
 
-  test('beat interval accelerates from 600ms to 420ms', () {
-    expect(RhythmGame.intervalMsAt(0), 600);
-    expect(RhythmGame.intervalMsAt(rhythmBeats - 1), 420);
+  test('beat interval accelerates from 650ms to 480ms', () {
+    expect(RhythmGame.intervalMsAt(0), 650);
+    expect(RhythmGame.intervalMsAt(rhythmBeats - 1), 480);
     for (var i = 1; i < rhythmBeats; i++) {
       expect(
         RhythmGame.intervalMsAt(i),
@@ -55,16 +55,17 @@ void main() {
 
   // 4つのパッドを同時に連打すれば満点、にならないこと(review-findings #105)。
   test('mashing every pad on every beat does not earn a full score', () {
-    final g = RhythmGame(rng: Random(5));
-    while (!g.finished) {
-      for (var pad = 0; pad < rhythmPads; pad++) {
-        g.tap(pad, 100);
+    // 光が移った直後(遅れたタッチを見のがす間)でも、そのあとでも同じ
+    for (final ms in [100, 300]) {
+      final g = RhythmGame(rng: Random(5));
+      while (!g.finished) {
+        for (var pad = 0; pad < rhythmPads; pad++) {
+          g.tap(pad, ms);
+        }
+        g.nextBeat();
       }
-      g.nextBeat();
+      expect(g.reward, lessThan(rhythmBeats ~/ 2), reason: '$ms ms');
     }
-    expect(g.reward, lessThan(rhythmBeats));
-    // 0番から順にたたくので、あたるのは「0番が光るビート」だけ
-    expect(g.reward, g.pads.where((p) => p == 0).length);
   });
 
   test('finishes after all beats and taps are then ignored', () {
@@ -78,5 +79,18 @@ void main() {
     expect(g.hits, rhythmBeats);
     expect(g.reward, rhythmBeats, reason: '全部あたりで最大20コイン');
     expect(g.tap(0, 10), RhythmTap.ignored);
+  });
+
+  test('a slightly late tap on the previous pad does not spoil the beat', () {
+    final g = RhythmGame(rng: Random(1));
+    g.nextBeat();
+    // 光が移った直後の「ひとつ前のパッド」は見のがす
+    expect(g.tap(g.pads[0], 100), RhythmTap.ignored);
+    expect(g.tap(g.pads[1], 200), RhythmTap.hit);
+    g.nextBeat();
+    // 見のがすのは直後だけ。おそいタッチは ふつうのミス
+    expect(g.tap(g.pads[1], RhythmGame.lateTapGraceMs + 1), RhythmTap.wrongPad);
+    expect(g.tap(g.pads[2], 300), RhythmTap.ignored);
+    expect(g.hits, 1);
   });
 }

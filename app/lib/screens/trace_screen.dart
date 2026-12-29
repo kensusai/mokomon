@@ -10,15 +10,23 @@ import '../widgets/minigame_scaffold.dart';
 import '../widgets/ui_kit.dart';
 import 'timer_bag.dart';
 
-/// なぞってかこう(docs/game-design.md §5)。点線の形をなぞって星をもらう。
-/// お絵描き好きのこども向けのゲーム。
+/// なぞってかこう / なぞって ひらがな(docs/game-design.md §5)。点線を
+/// なぞって星をもらう。[kana] で ひらがなの回になる(同じ画面を使う)。
 class TraceScreen extends StatefulWidget {
   final GameController controller;
 
   /// テストで形の順番を固定するフック。
   final List<TraceShape>? shapes;
 
-  const TraceScreen({super.key, required this.controller, this.shapes});
+  /// 「なぞって ひらがな」として開く(字を10こ なぞる)。
+  final bool kana;
+
+  const TraceScreen({
+    super.key,
+    required this.controller,
+    this.shapes,
+    this.kana = false,
+  });
 
   @override
   State<TraceScreen> createState() => _TraceScreenState();
@@ -26,7 +34,7 @@ class TraceScreen extends StatefulWidget {
 
 class _TraceScreenState extends State<TraceScreen>
     with TimerBagMixin<TraceScreen> {
-  late final _session = TraceSession(shapes: widget.shapes);
+  late final _session = TraceSession(shapes: widget.shapes, kana: widget.kana);
 
   /// なぞった線(1画ごとの点列)。指を置くたびに新しい画を始める。
   final _strokes = <List<Offset>>[];
@@ -60,14 +68,17 @@ class _TraceScreenState extends State<TraceScreen>
   @override
   Widget build(BuildContext context) {
     return MinigameScaffold(
-      title: '✏️ なぞって かこう!',
+      title: widget.kana ? '✍️ なぞって ひらがな' : '✏️ なぞって かこう!',
       topColor: const Color(0xFFE8E4FF),
       bottomColor: const Color(0xFFFFF3E0),
       overlays: [
         if (_session.finished)
           GameEndOverlay(
             emoji: '🏆',
-            result: '${'⭐' * _session.totalStars}\n+${_session.coins} コイン!',
+            // 字が多い回は星が30こ近くになるので、数で出す
+            result: widget.kana
+                ? '⭐ × ${_session.totalStars}\n+${_session.coins} コイン!'
+                : '${'⭐' * _session.totalStars}\n+${_session.coins} コイン!',
           ),
       ],
       children: [

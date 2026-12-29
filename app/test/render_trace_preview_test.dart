@@ -61,7 +61,8 @@ void main() {
         )..layout();
         glyph.paint(
           canvas,
-          Offset((cell - glyph.width) / 2, (cell - glyph.height) / 2),
+          // 線は字に合わせたあと 25 下げてあるので、字も同じだけ下げて重ねる
+          Offset((cell - glyph.width) / 2, (cell - glyph.height) / 2 + 25),
         );
         glyph.dispose();
       }

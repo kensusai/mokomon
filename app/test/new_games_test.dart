@@ -115,23 +115,44 @@ void main() {
       expect(traceScore(0.2), (1, 1));
     });
 
-    test('a session draws 3 different shapes, mixing figures and hiragana', () {
+    test('the figure game draws 3 different figures, never hiragana', () {
       final seen = <TraceShape>{};
       for (var seed = 0; seed < 60; seed++) {
         final s = TraceSession(rng: Random(seed));
         expect(s.shapes, hasLength(traceShapesPerSession));
         expect(s.shapes.toSet(), hasLength(traceShapesPerSession));
-        // ひらがなだけ(べんきょうっぽい)にも、かたちだけにも ならない
-        expect(s.shapes.where((x) => x.isKana), isNotEmpty, reason: '$seed');
-        expect(s.shapes.where((x) => !x.isKana), isNotEmpty, reason: '$seed');
+        expect(s.shapes.where((x) => x.isKana), isEmpty, reason: '$seed');
         seen.addAll(s.shapes);
       }
-      expect(seen, TraceShape.values.toSet(), reason: 'どの形も でてくる');
+      expect(seen, TraceShape.figures.toSet(), reason: 'どの形も でてくる');
+    });
+
+    test('the hiragana game draws 10 different hiragana, never figures', () {
+      final seen = <TraceShape>{};
+      for (var seed = 0; seed < 60; seed++) {
+        final s = TraceSession(kana: true, rng: Random(seed));
+        expect(s.shapes, hasLength(traceKanaPerSession));
+        expect(s.shapes.toSet(), hasLength(traceKanaPerSession));
+        expect(s.shapes.every((x) => x.isKana), isTrue, reason: '$seed');
+        seen.addAll(s.shapes);
+      }
+      expect(seen, TraceShape.kanas.toSet(), reason: 'どの字も でてくる');
+    });
+
+    test('the hiragana game pays at most 20 coins for 10 letters', () {
+      final s = TraceSession(kana: true, rng: Random(1));
+      while (!s.finished) {
+        expect(s.judge(traceTargets(s.current, count: 60)), 3);
+        s.advance();
+      }
+      expect(s.coins, 20);
+      expect(traceScore(0.6, kana: true), (2, 1));
+      expect(traceScore(0.1, kana: true), (1, 1));
     });
 
     test('hiragana are one open stroke with a word; figures are closed', () {
-      expect(TraceShape.kanas, hasLength(8));
-      expect(TraceShape.kanas.map((s) => s.kana).toSet(), hasLength(8));
+      expect(TraceShape.kanas, hasLength(11));
+      expect(TraceShape.kanas.map((s) => s.kana).toSet(), hasLength(11));
       for (final shape in TraceShape.values) {
         final contours = traceShapePath(shape).computeMetrics().toList();
         if (shape.isKana) {
