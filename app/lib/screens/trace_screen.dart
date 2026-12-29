@@ -32,6 +32,8 @@ class _TraceScreenState extends State<TraceScreen>
   final _strokes = <List<Offset>>[];
   int? _lastStars; // 直前の判定結果(★表示用)
 
+  TraceShape get _shape => _session.current;
+
   void _judge() {
     // 採点は点の集合で見るので、画の区切りは関係ない
     final stars = _session.judge([for (final stroke in _strokes) ...stroke]);
@@ -67,14 +69,31 @@ class _TraceScreenState extends State<TraceScreen>
       children: [
         const SizedBox(height: 6),
         Text(
-          '${min(_session.index, _session.shapes.length - 1) + 1} / ${_session.shapes.length}  てんせんを なぞってね',
+          '${min(_session.index, _session.shapes.length - 1) + 1} / ${_session.shapes.length}  '
+          '${_shape.isKana ? '「${_shape.kana}」を' : 'てんせんを'} なぞってね',
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: ink2Color,
           ),
         ),
-        const SizedBox(height: 8),
+        // ひらがなは、その字が入ることばを そえる(みどりの丸から書きはじめる)。
+        // かたちのときも同じ高さを空けて、キャンバスの位置が動かないようにする。
+        SizedBox(
+          height: 30,
+          child: Center(
+            child: Text(
+              _shape.isKana
+                  ? '${_shape.emoji} ${_shape.word}の「${_shape.kana}」'
+                  : '',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: inkColor,
+              ),
+            ),
+          ),
+        ),
         Expanded(
           child: Center(
             child: LayoutBuilder(
@@ -151,8 +170,14 @@ class _TracePainter extends CustomPainter {
 
     // ターゲットの点線(サンプル点を丸で)
     final dot = Paint()..color = const Color(0xFFB9C2D0);
-    for (final p in traceTargets(shape, count: 60)) {
+    final targets = traceTargets(shape, count: 60);
+    for (final p in targets) {
       canvas.drawCircle(p, 4, dot);
+    }
+    // ひらがなは書きはじめを みどりの丸で示す(線の向き=書き順)
+    if (shape.isKana) {
+      canvas.drawCircle(targets.first, 11, Paint()..color = Colors.white);
+      canvas.drawCircle(targets.first, 8, Paint()..color = accentGreen);
     }
 
     // なぞった線

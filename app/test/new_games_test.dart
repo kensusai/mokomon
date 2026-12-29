@@ -115,12 +115,49 @@ void main() {
       expect(traceScore(0.2), (1, 1));
     });
 
-    test('a session draws 3 different shapes', () {
-      for (var seed = 0; seed < 20; seed++) {
+    test('a session draws 3 different shapes, mixing figures and hiragana', () {
+      final seen = <TraceShape>{};
+      for (var seed = 0; seed < 60; seed++) {
         final s = TraceSession(rng: Random(seed));
         expect(s.shapes, hasLength(traceShapesPerSession));
         expect(s.shapes.toSet(), hasLength(traceShapesPerSession));
+        // ひらがなだけ(べんきょうっぽい)にも、かたちだけにも ならない
+        expect(s.shapes.where((x) => x.isKana), isNotEmpty, reason: '$seed');
+        expect(s.shapes.where((x) => !x.isKana), isNotEmpty, reason: '$seed');
+        seen.addAll(s.shapes);
       }
+      expect(seen, TraceShape.values.toSet(), reason: 'どの形も でてくる');
+    });
+
+    test('hiragana are one open stroke with a word; figures are closed', () {
+      expect(TraceShape.kanas, hasLength(8));
+      expect(TraceShape.kanas.map((s) => s.kana).toSet(), hasLength(8));
+      for (final shape in TraceShape.values) {
+        final contours = traceShapePath(shape).computeMetrics().toList();
+        if (shape.isKana) {
+          expect(contours, hasLength(1), reason: '${shape.name}: ひとふでがき');
+          expect(contours.single.isClosed, isFalse, reason: shape.name);
+          // ことばには その字が はいっている
+          expect(shape.word, contains(shape.kana), reason: shape.name);
+          expect(shape.emoji, isNotNull);
+        } else {
+          expect(contours.every((c) => c.isClosed), isTrue, reason: shape.name);
+        }
+        // キャンバス(300x300)の中に、はしから 20 以上 あけて おさまる
+        final b = traceShapePath(shape).getBounds();
+        expect(
+          b.left >= 20 && b.top >= 20 && b.right <= 280 && b.bottom <= 280,
+          isTrue,
+          reason: '${shape.name}: $b',
+        );
+      }
+    });
+
+    test('the first target of a hiragana is where the stroke starts', () {
+      // し は うえから かきはじめる
+      final targets = traceTargets(TraceShape.shi);
+      expect(targets.first.dy, lessThan(targets.last.dy));
+      expect(targets.first.dy, lessThan(100));
     });
 
     test(

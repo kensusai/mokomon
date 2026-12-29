@@ -36,6 +36,32 @@ void main() {
     expect(find.textContaining('コイン!'), findsOneWidget);
   });
 
+  testWidgets('a hiragana shows which letter it is and a word with it', (
+    tester,
+  ) async {
+    final c = stage1Controller();
+    await pumpScreen(
+      tester,
+      TraceScreen(
+        controller: c,
+        shapes: const [TraceShape.shi, TraceShape.circle, TraceShape.star],
+      ),
+    );
+    expect(find.text('1 / 3  「し」を なぞってね'), findsOneWidget);
+    expect(find.text('🦌 しかの「し」'), findsOneWidget);
+
+    await tester.drag(find.byType(CustomPaint).first, const Offset(20, 0));
+    await tester.pump();
+    await tester.tap(find.text('できた!'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+
+    // かたちには ことばの ヒントは 出さない
+    expect(find.text('2 / 3  てんせんを なぞってね'), findsOneWidget);
+    expect(find.textContaining('しかの'), findsNothing);
+    await drainTimers(tester);
+  });
+
   testWidgets('leaving the screen during the post-judge delay does not throw', (
     tester,
   ) async {

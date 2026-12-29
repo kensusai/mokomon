@@ -8,7 +8,9 @@ import 'package:mokomon/data/palette.dart';
 import 'package:mokomon/data/species.dart';
 import 'package:mokomon/models/album.dart';
 import 'package:mokomon/models/coloring.dart';
+import 'package:mokomon/logic/trace_game.dart';
 import 'package:mokomon/models/game_state.dart';
+import 'package:mokomon/screens/trace_screen.dart';
 import 'package:mokomon/widgets/game_overlays.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -134,6 +136,21 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'ぬりえの画面');
       expect(find.text('できた!'), findsOneWidget);
       await drainTimers(tester);
+    });
+
+    testWidgets('trace screen with a hiragana fits at $label', (tester) async {
+      useScreen(tester, size.width, size.height);
+      await pumpScreen(
+        tester,
+        TraceScreen(
+          controller: stage1Controller(),
+          // いちばん ことばが ながい「の」(のみもの)
+          shapes: const [TraceShape.no, TraceShape.ro, TraceShape.star],
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('🥤 のみものの「の」'), findsOneWidget);
+      expect(find.text('できた!'), findsOneWidget);
     });
 
     testWidgets('book and game chooser fit without overflow at $label (#80)', (
