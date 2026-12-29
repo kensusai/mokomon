@@ -19,7 +19,6 @@ class Species {
   });
 }
 
-// @trace DES-004
 const speciesList = <Species>[
   Species(
     key: 'moko',

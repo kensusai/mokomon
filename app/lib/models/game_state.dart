@@ -5,7 +5,6 @@ import '../data/backgrounds.dart';
 import '../data/items.dart';
 import '../data/species.dart';
 
-// @trace DES-003
 /// 進化しきい値(隠しパラメータ)。docs/game-design.md §3。
 /// こどもFB「進化が早すぎる」で 30/80 → 45/120、5段階化で 240(キング)を追加。
 const evolveXp = [0, 45, 120, 240];
@@ -338,7 +337,6 @@ class GameState {
 
   // ---------- あいことば(パスワード)。docs/game-design.md §8 ----------
 
-  // @trace DES-007
   String makeCode() {
     // ビット列は BigInt で組む。dart2js は int のビット演算を32bitに切り詰める
     // ため、int のままだと index 32 以降の図鑑/所持品が Web で壊れる
@@ -376,7 +374,6 @@ class GameState {
     return 'MOKO-$b64';
   }
 
-  // @trace DES-007
   bool loadCode(String input) {
     try {
       var s = input.trim().replaceAll(RegExp(r'\s'), '');
