@@ -220,11 +220,10 @@ void main() {
       await tester.tap(find.text('おえかき'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('choose-pattern')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
 
+      // 「おえかき」は えらぶ画面を はさまず、すぐ かける
       final canvas = find.byKey(const ValueKey('paint-canvas'));
+      expect(canvas, findsOneWidget);
       final gesture = await tester.startGesture(tester.getCenter(canvas));
       await gesture.moveBy(const Offset(30, 20));
       await gesture.up();
@@ -245,6 +244,8 @@ void main() {
         praiseLines.any((line) => find.text(line).evaluate().isNotEmpty),
         isTrue,
       );
+      // 絵が消えたように見えないよう、行き先を知らせる
+      expect(find.text('🖼️ アルバムに はいったよ!'), findsOneWidget);
 
       await drainTimers(tester);
     });

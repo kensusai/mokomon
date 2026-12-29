@@ -15,7 +15,7 @@ import '../data/coloring_pages.dart';
 import '../widgets/album_sheet.dart';
 import '../widgets/badge_sheet.dart';
 import '../widgets/framed_picture.dart';
-import '../widgets/paint_chooser.dart';
+import '../widgets/coloring_chooser.dart';
 import 'coloring_screen.dart';
 import '../widgets/bg_decor.dart';
 import '../widgets/book_sheet.dart';
@@ -470,19 +470,15 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  /// 「おえかき」: もようがえ か、ぬりえの絵をえらぶ(docs/game-design.md §16)。
-  Future<void> _onPaintPressed() async {
+  /// 「ぬりえ」: 絵をえらんで塗る(docs/game-design.md §16)。
+  Future<void> _onColoringPressed() async {
     if (_navigating) return;
-    final choice = await showPaintChooser(context, badgeCount: s.badges.length);
-    if (!mounted) return;
-    switch (choice) {
-      case ChoosePattern():
-        await _openPatternPaint();
-      case ChooseColoring(:final page):
-        await _openColoring(page);
-      case null:
-        break;
-    }
+    final page = await showColoringChooser(
+      context,
+      badgeCount: s.badges.length,
+    );
+    if (page == null || !mounted) return;
+    await _openColoring(page);
   }
 
   /// ぬりえ。たまごの間も遊べる。保存したら褒めて、進化を確かめる。
@@ -499,6 +495,7 @@ class _HomeScreenState extends State<HomeScreen>
       c.sfx.clearOverrideBgm();
       if (saved == true && mounted) {
         _hint('じょうずに ぬれたね!');
+        _showAlbumNotice();
         await _checkEvolve();
         _maybeShowGift();
       }
@@ -507,7 +504,8 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  Future<void> _openPatternPaint() async {
+  /// 「おえかき」: いまの子の体に模様を描く(docs/game-design.md §8)。
+  Future<void> _onPaintPressed() async {
     if (s.stage == 0) {
       _hint('うまれてから おえかき できるよ!');
       return;
@@ -522,6 +520,7 @@ class _HomeScreenState extends State<HomeScreen>
       c.sfx.clearOverrideBgm();
       if (saved == true && mounted) {
         _celebratePaint();
+        _showAlbumNotice();
         await _checkEvolve();
         _maybeShowGift(); // おえかき中に発生したおみやげも同様(#51)
       }
@@ -529,6 +528,9 @@ class _HomeScreenState extends State<HomeScreen>
       _navigating = false;
     }
   }
+
+  /// 保存した絵の行き先を知らせる(絵が消えたように見えないため)。
+  void _showAlbumNotice() => showToast(context, '🖼️ アルバムに はいったよ!');
 
   /// さくひんアルバム。模様を着せたら、おえかき保存と同じ喜ぶ演出を出す。
   Future<void> _onAlbumPressed() async {
@@ -724,8 +726,6 @@ class _HomeScreenState extends State<HomeScreen>
               children: [
                 _iconButton('📖', _onBookPressed),
                 const SizedBox(width: 8),
-                _iconButton('🖼️', _onAlbumPressed),
-                const SizedBox(width: 8),
                 _iconButton('💾', () => showCodeDialog(context, c)),
                 const SizedBox(width: 8),
                 _iconButton('🎵', () {
@@ -767,14 +767,6 @@ class _HomeScreenState extends State<HomeScreen>
       children: [
         ...bgDecor(bgThemes[s.effectiveBg].key),
         // かざった ぬりえ(§16)。タッチは下(いきもの)に通す。
-        Positioned(
-          right: 12,
-          top: 6,
-          child: _BadgeButton(
-            count: s.badges.length,
-            onTap: () => showBadgeModal(context, c),
-          ),
-        ),
         if (s.framed case final framed?)
           Positioned(
             left: 14,
@@ -803,6 +795,16 @@ class _HomeScreenState extends State<HomeScreen>
                 pattern: _patternImage,
               ),
             ),
+          ),
+        ),
+        // バッジちょう(§17)。いきものより前に置く: 回遊してきた いきものの
+        // タッチ範囲に隠れて、押せなくなるのを防ぐ(小さい端末で起きやすい)。
+        Positioned(
+          right: 12,
+          top: 6,
+          child: _BadgeButton(
+            count: s.badges.length,
+            onTap: () => showBadgeModal(context, c),
           ),
         ),
         Positioned.fill(child: ParticleField(key: _particleKey)),
@@ -893,28 +895,52 @@ class _HomeScreenState extends State<HomeScreen>
             ],
           ),
           SizedBox(height: compact ? 8 : 10),
+          // 2段め: 小さいボタンを4つ(入口を分けても高さを増やさないため)
           Row(
             children: [
               Expanded(
                 child: BigActionButton(
                   icon: '🎨',
                   label: 'おえかき',
-                  sub: 'もよう・ぬりえ',
                   colors: purpleGradient,
                   dense: compact,
+                  small: true,
                   onTap: _onPaintPressed,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
+              Expanded(
+                child: BigActionButton(
+                  icon: '🖍️',
+                  label: 'ぬりえ',
+                  colors: pinkGradient,
+                  dense: compact,
+                  small: true,
+                  onTap: _onColoringPressed,
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: BigActionButton(
                   icon: '🛍️',
                   label: 'おみせ',
-                  sub: 'きせかえ',
                   colors: blueGradient,
                   dense: compact,
+                  small: true,
                   onTap: () =>
                       showShopModal(context, c).then((_) => _checkEvolve()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: BigActionButton(
+                  key: const ValueKey('album-button'),
+                  icon: '🖼️',
+                  label: 'アルバム',
+                  colors: orangeGradient,
+                  dense: compact,
+                  small: true,
+                  onTap: _onAlbumPressed,
                 ),
               ),
             ],

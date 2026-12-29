@@ -26,7 +26,11 @@ void main() {
     }
     await loadAppFont();
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(393, 852);
+    // MOKOMON_PREVIEW_SMALL=1 で、いちばん小さい端末(320x568)の見た目を出す
+    final small = Platform.environment['MOKOMON_PREVIEW_SMALL'] == '1';
+    tester.view.physicalSize = small
+        ? const Size(320, 568)
+        : const Size(393, 852);
     addTearDown(tester.view.reset);
 
     Future<void> shot(String name) async {
@@ -58,6 +62,7 @@ void main() {
       ..badges = {for (final b in badgeDefs.take(7)) b.key}
       ..framed = album.pictures[3];
     await bootApp(tester, state: state, album: album);
+    await shot('home');
     await tester.pump(const Duration(milliseconds: 300));
     await shot('home_framed');
 
@@ -73,7 +78,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    await tester.tap(find.text('おえかき'));
+    await tester.tap(find.text('ぬりえ'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await shot('paint_chooser');
@@ -91,7 +96,7 @@ void main() {
     await tester.tap(find.text('とじる'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('おえかき'));
+    await tester.tap(find.text('ぬりえ'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
