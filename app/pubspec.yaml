@@ -19,6 +19,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # フォントのライセンス文。OFL は再配布時の同梱を求める(main.dart で LicenseRegistry に登録)
+  assets:
+    - assets/fonts/OFL.txt
   fonts:
     - family: MPLUSRounded1c
       fonts:
