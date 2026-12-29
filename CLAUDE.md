@@ -45,21 +45,11 @@ cd app && flutter test
 - ロジック(GameState/GameController/minigames)はテストファースト。UIフローは widget test で固定
 - widget test では `pumpAndSettle` を使わない(常時アニメーションがあるため)。固定時間の `pump` を使う
 
-## 開発ワークフロー
-
-このプロジェクトでは、以下の順序で開発を進めます。
-
-1. **技術選定** — 言語・フレームワーク・DB等の選定理由と不採用案を docs/tech-stack.md に明文化する(手順: `skills/tech-selection/SKILL.md` / 成果物: `docs/tech-stack.md`)
-2. **CI構築** — lint・テスト・ビルドを自動実行するCIパイプラインを構築し、方針を docs/ci.md に整理する(手順: `skills/ci-construction/SKILL.md` / 成果物: `docs/ci.md`)
-3. **フロントエンド開発** — 画面設計・コンポーネント・state管理・a11yなどフロントエンド実装ルールに沿って開発する(手順: `skills/frontend-development/SKILL.md` / 成果物: `docs/frontend.md`)
-
-実装に着手する前に、該当フェーズの docs と `skills/` の手順書を確認してください(前のフェーズで決めたことが実装の前提になります)。成果物ドキュメントが存在しない場合は、該当フェーズの SKILL.md に従って先に作成してください。
-
 ## AIエージェントへの注意事項
 
 - 再利用可能なタスク手順書は `skills/` にあります。該当する SKILL.md があれば従ってください。
 - 作業中に気づいた範囲外の問題(別のバグ・重複・古いパターン)は、その場で直さず `docs/review-findings.md` に追記する(`skills/codebase-review/SKILL.md` の手順がこの一覧を読んで1件ずつ解消するため。形式は同スキルの「指摘一覧の形式」)。
-- スラッシュコマンドは `.claude/commands/` にあります(`/guide`, `/review`, `/codebase-review`, `/test`)。コマンドの無いスキルは `.claude/skills/` の入口から使えます(`/refactor` など)。入口に迷ったら `/guide`。
+- スラッシュコマンドは `.claude/commands/` にあります(`/review`, `/codebase-review`, `/test`)。コマンドの無いスキルは `.claude/skills/` の入口から使えます(`/refactor` など)。
 - **このリポジトリを古いまま放置しない。** 依存ライブラリ・言語/ランタイムのバージョン・古いパターンの最新化は、`docs/plans/modernize/PLAN.md` があればそれに従って1タスクずつ進める。無い場合、EOL間近のランタイムや大きく遅れた依存に気づいたら最新化のプラン作成を提案する。更新は必ず検証とセットで行い、破壊的変更を含むメジャー更新は1つずつ切り戻せる単位で行う。
 
 ## 禁止事項

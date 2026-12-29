@@ -5,4 +5,3 @@ description: コード全体をレビューして指摘一覧を docs/review-fin
 `skills/codebase-review/SKILL.md` を読み、その動作モードに従ってください。
 
 指定(あれば): $ARGUMENTS
-<!-- agent-ready:content-hash bbfbcd35396d -->

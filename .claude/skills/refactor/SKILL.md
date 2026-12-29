@@ -6,4 +6,3 @@ description: 挙動を変えずにコードの構造を改善する。整理・�
 `skills/refactor/SKILL.md` を読み、その内容に従ってください。
 
 対象・指示(あれば): $ARGUMENTS
-<!-- agent-ready:content-hash bafb94d61748 -->

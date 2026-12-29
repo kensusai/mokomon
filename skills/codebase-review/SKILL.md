@@ -68,4 +68,3 @@ description: 既存コード全体をレビューして指摘一覧を docs/revi
 ## レビュー観点
 
 `skills/code-review/SKILL.md` と同じ観点をコードベース全体に適用する。
-<!-- agent-ready:content-hash 74c44fc10695 -->

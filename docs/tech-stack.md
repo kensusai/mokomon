@@ -16,4 +16,4 @@
 
 | 項目 | 選定 | 理由 |
 |---|---|---|
-| CI基盤 | GitHub Actions | リポジトリのホストに合わせる(skills/ci-construction)。Flutter 公式アクションとキャッシュが揃っている。詳細は docs/ci.md |
+| CI基盤 | GitHub Actions | リポジトリのホストに合わせる。Flutter 公式アクションとキャッシュが揃っている。詳細は docs/ci.md |
