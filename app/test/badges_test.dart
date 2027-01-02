@@ -225,15 +225,22 @@ void main() {
   });
 
   group('secret coloring pages', () {
-    test('three pages open at 5, 10 and 15 badges', () {
+    test('twelve pages open one at a time, the last with every badge', () {
       final secret = [
         for (final p in coloringPages)
           if (p.unlockBadges > 0) p,
       ];
-      expect(secret.map((p) => p.unlockBadges), [5, 10, 15]);
+      // 2こごとに1まい。5・10・15 は はじめの3まい(もう開けた子のために変えない)
+      expect(secret.map((p) => p.unlockBadges), [
+        2, 4, 5, 6, 8, 10, 12, 14, 15, 16, 18, 20, //
+      ]);
+      expect(secret.last.unlockBadges, badgeDefs.length);
+      expect(coloringPageByKey('ousama')!.unlockBadges, 5);
+      expect(coloringPageByKey('ufo')!.unlockBadges, 10);
+      expect(coloringPageByKey('onigiri')!.unlockBadges, 15);
       expect(coloringPages.where((p) => p.unlockBadges == 0), hasLength(8));
-      expect(secret.first.isUnlocked(4), isFalse);
-      expect(secret.first.isUnlocked(5), isTrue);
+      expect(secret.first.isUnlocked(1), isFalse);
+      expect(secret.first.isUnlocked(2), isTrue);
       expect(coloringPages.first.isUnlocked(0), isTrue);
     });
   });

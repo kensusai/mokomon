@@ -90,7 +90,7 @@ void main() {
     await bootApp(tester, state: GameState()..stage = 1);
     await openBadges(tester);
     expect(find.text('🏅 バッジちょう  1 / 20'), findsOneWidget);
-    expect(find.text('あと 4こで ひみつの ぬりえが ひらくよ'), findsOneWidget);
+    expect(find.text('あと 1こで ひみつの ぬりえが ひらくよ'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('badge-king1')));
     await tester.pump();
