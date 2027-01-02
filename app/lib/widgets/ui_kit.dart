@@ -6,6 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 // ---------- デザイントークン ----------
 
+/// アプリのフォント(pubspec.yaml の family)。テーマを引き継がない
+/// TextPainter(CustomPainter の中の字)には、これを明示する。
+const appFontFamily = 'MPLUSRounded1c';
+
 const inkColor = Color(0xFF3A3F52); // --ink
 const ink2Color = Color(0xFF8A90A8); // --ink2
 const fieldGray = Color(0xFFEEF0F7);
@@ -425,6 +429,42 @@ class ShrinkToFit extends StatelessWidget {
     builder: (context, box) => FittedBox(
       fit: BoxFit.scaleDown,
       child: SizedBox(width: box.maxWidth, child: child),
+    ),
+  );
+}
+
+/// ダイアログの中のタブ(アルバムの もよう/ぬりえ、あそぶの あそび/もじ・かず)。
+/// えらんでいるほうが みどりになる。
+class ModalTabButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const ModalTabButton({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => ChoiceCard(
+    radius: 14,
+    elevation: selected ? 0 : 2,
+    color: selected ? accentGreen : Colors.white,
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: selected ? Colors.white : ink2Color,
+          ),
+        ),
+      ),
     ),
   );
 }

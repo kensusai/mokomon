@@ -124,8 +124,12 @@ void main() {
     await tester.tap(find.text('あそぶ'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('どっちが おおい?'), findsOneWidget);
     expect(find.text('ぴかっとタッチ'), findsOneWidget);
+    // かずのゲームは「もじ・かず」のタブ
+    expect(find.text('どっちが おおい?'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('games-tab-study')));
+    await tester.pump();
+    expect(find.text('どっちが おおい?'), findsOneWidget);
     await tester.tap(find.text('やめる'));
     await tester.pump(const Duration(milliseconds: 400));
     await drainTimers(tester);

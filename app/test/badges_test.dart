@@ -77,7 +77,7 @@ void main() {
       expect(earnedBadgeKeys(s), contains('gameAll'));
       s.stats.bigScore = true;
       expect(earnedBadgeKeys(s), contains('bigScore'));
-      s.stats.tracedKana.addAll([for (final k in TraceShape.kanas) k.kana!]);
+      s.stats.tracedKana.addAll([for (final k in TraceShape.kanas) k.glyph!]);
       expect(earnedBadgeKeys(s), contains('kanaAll'));
     });
 
@@ -109,7 +109,7 @@ void main() {
         ..stats.framed = true;
       s.stats.coloredPages.addAll([for (final p in coloringPages) p.key]);
       s.stats.playedGames.addAll([for (final g in gameRegistry) g.key]);
-      s.stats.tracedKana.addAll([for (final k in TraceShape.kanas) k.kana!]);
+      s.stats.tracedKana.addAll([for (final k in TraceShape.kanas) k.glyph!]);
       expect(earnedBadgeKeys(s), {for (final b in badgeDefs) b.key});
     });
   });

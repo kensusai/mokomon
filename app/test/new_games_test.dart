@@ -121,7 +121,7 @@ void main() {
         final s = TraceSession(rng: Random(seed));
         expect(s.shapes, hasLength(traceShapesPerSession));
         expect(s.shapes.toSet(), hasLength(traceShapesPerSession));
-        expect(s.shapes.where((x) => x.isKana), isEmpty, reason: '$seed');
+        expect(s.shapes.where((x) => x.isGlyph), isEmpty, reason: '$seed');
         seen.addAll(s.shapes);
       }
       expect(seen, TraceShape.figures.toSet(), reason: 'どの形も でてくる');
@@ -130,36 +130,113 @@ void main() {
     test('the hiragana game draws 10 different hiragana, never figures', () {
       final seen = <TraceShape>{};
       for (var seed = 0; seed < 60; seed++) {
-        final s = TraceSession(kana: true, rng: Random(seed));
+        final s = TraceSession(kind: TraceKind.hiragana, rng: Random(seed));
         expect(s.shapes, hasLength(traceKanaPerSession));
         expect(s.shapes.toSet(), hasLength(traceKanaPerSession));
-        expect(s.shapes.every((x) => x.isKana), isTrue, reason: '$seed');
+        expect(s.shapes.every((x) => x.isGlyph), isTrue, reason: '$seed');
         seen.addAll(s.shapes);
       }
       expect(seen, TraceShape.kanas.toSet(), reason: 'どの字も でてくる');
     });
 
     test('the hiragana game pays at most 20 coins for 10 letters', () {
-      final s = TraceSession(kana: true, rng: Random(1));
+      final s = TraceSession(kind: TraceKind.hiragana, rng: Random(1));
       while (!s.finished) {
         expect(s.judge(traceTargets(s.current, count: 60)), 3);
         s.advance();
       }
       expect(s.coins, 20);
-      expect(traceScore(0.6, kana: true), (2, 1));
-      expect(traceScore(0.1, kana: true), (1, 1));
+      expect(traceScore(0.6, glyph: true), (2, 1));
+      expect(traceScore(0.1, glyph: true), (1, 1));
     });
 
-    test('hiragana are one open stroke with a word; figures are closed', () {
+    test('the katakana and digit games draw 10 of their own kind', () {
+      for (final kind in [TraceKind.katakana, TraceKind.digit]) {
+        final seen = <TraceShape>{};
+        for (var seed = 0; seed < 60; seed++) {
+          final s = TraceSession(kind: kind, rng: Random(seed));
+          expect(s.shapes, hasLength(traceKanaPerSession));
+          expect(s.shapes.toSet(), hasLength(traceKanaPerSession));
+          expect(s.shapes.every((x) => x.kind == kind), isTrue);
+          seen.addAll(s.shapes);
+        }
+        expect(seen, TraceShape.ofKind(kind).toSet(), reason: 'どの字も でてくる');
+      }
+      expect(TraceShape.ofKind(TraceKind.katakana), hasLength(12));
+      // すうじは 0〜9 を ぜんぶ なぞる
+      expect(
+        TraceShape.ofKind(TraceKind.digit).map((s) => s.glyph).join(),
+        '0123456789',
+      );
+      // 字の回は どれも 10字で最大20コイン
+      final s = TraceSession(kind: TraceKind.digit, rng: Random(1));
+      while (!s.finished) {
+        expect(s.judge(traceTargets(s.current, count: 60)), 3);
+        s.advance();
+      }
+      expect(s.coins, 20);
+    });
+
+    test('each stroke of a letter has a start mark, in writing order', () {
+      // ひらがなは ひとふで。カタカナ・すうじは 2画まで
+      expect(traceStrokeStarts(TraceShape.shi), hasLength(1));
+      expect(traceStrokeStarts(TraceShape.kNo), hasLength(1));
+      expect(traceStrokeStarts(TraceShape.d5), hasLength(2));
+      expect(traceStrokeStarts(TraceShape.star), isEmpty, reason: 'かたち');
+      // コ は うえの よこぼうから
+      final ko = traceStrokeStarts(TraceShape.kKo);
+      expect(ko, hasLength(2));
+      expect(ko[0].dy, lessThan(ko[1].dy));
+      for (final shape in TraceShape.values) {
+        final starts = traceStrokeStarts(shape);
+        // 番号の丸(半径 15)が かさならない
+        for (var i = 0; i < starts.length; i++) {
+          for (var j = i + 1; j < starts.length; j++) {
+            expect(
+              (starts[i] - starts[j]).distance,
+              greaterThan(22),
+              reason: shape.name,
+            );
+          }
+        }
+      }
+    });
+
+    test('hints name a word with the letter, or show the number', () {
+      expect(TraceShape.shi.hint, '🦌 しかの「し」');
+      expect(TraceShape.kRe.hint, '🍋 レモンの「レ」');
+      expect(TraceShape.d3.hint, '🍎🍎🍎 さん');
+      expect(TraceShape.d0.hint, 'れい(なにも ない)');
+      expect(TraceShape.star.hint, '');
+    });
+
+    test('letters are open strokes with a word; figures are closed', () {
       expect(TraceShape.kanas, hasLength(11));
-      expect(TraceShape.kanas.map((s) => s.kana).toSet(), hasLength(11));
+      final glyphs = [
+        for (final s in TraceShape.values)
+          if (s.isGlyph) s.glyph,
+      ];
+      expect(glyphs.toSet(), hasLength(glyphs.length), reason: '字は かぶらない');
       for (final shape in TraceShape.values) {
         final contours = traceShapePath(shape).computeMetrics().toList();
-        if (shape.isKana) {
-          expect(contours, hasLength(1), reason: '${shape.name}: ひとふでがき');
-          expect(contours.single.isClosed, isFalse, reason: shape.name);
-          // ことばには その字が はいっている
-          expect(shape.word, contains(shape.kana), reason: shape.name);
+        if (shape.isGlyph) {
+          expect(
+            contours,
+            hasLength(
+              shape.kind == TraceKind.hiragana ? 1 : inInclusiveRange(1, 2),
+            ),
+            reason: '${shape.name}: ひらがなは ひとふでがき、ほかは 2画まで',
+          );
+          expect(
+            contours.every((c) => !c.isClosed),
+            isTrue,
+            reason: shape.name,
+          );
+          if (shape.kind != TraceKind.digit) {
+            // ことばには その字が はいっている
+            expect(shape.word, contains(shape.glyph), reason: shape.name);
+          }
+          expect(shape.word, isNotEmpty);
           expect(shape.emoji, isNotNull);
         } else {
           expect(contours.every((c) => c.isClosed), isTrue, reason: shape.name);

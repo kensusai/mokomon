@@ -22,7 +22,7 @@ const badgeRewardCoins = 20;
 
 /// 「ぜんぶの ゲーム」の目標数。あそぶ一覧(screens/game_registry.dart)の数と
 /// 同じでなければならない(test/badges_test.dart が確かめる)。
-const badgeAllGamesCount = 21;
+const badgeAllGamesCount = 29;
 
 const badgeDefs = [
   // そだてる
