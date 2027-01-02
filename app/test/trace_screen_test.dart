@@ -62,6 +62,43 @@ void main() {
     await drainTimers(tester);
   });
 
+  testWidgets('katakana and digits show their own hint and title', (
+    tester,
+  ) async {
+    final c = stage1Controller();
+    await pumpScreen(
+      tester,
+      TraceScreen(
+        controller: c,
+        kind: TraceKind.katakana,
+        shapes: const [TraceShape.kKo, TraceShape.d4],
+      ),
+    );
+    expect(find.text('🖋️ なぞって カタカナ'), findsOneWidget);
+    expect(find.text('1 / 2  「コ」を なぞってね'), findsOneWidget);
+    expect(find.text('🐨 コアラの「コ」'), findsOneWidget);
+
+    // せんの とおりに なぞっても、ひらがなの バッジの記録には 入れない
+    final rect = tester.getRect(find.byKey(const ValueKey('trace-canvas')));
+    final points = traceTargets(TraceShape.kKo, count: 40);
+    Offset at(Offset p) => rect.topLeft + p * (rect.width / 300);
+    final gesture = await tester.startGesture(at(points.first));
+    for (final p in points.skip(1)) {
+      await gesture.moveTo(at(p));
+    }
+    await gesture.up();
+    await tester.pump();
+    await tester.tap(find.text('できた!'));
+    await tester.pump();
+    expect(find.text('⭐⭐⭐'), findsOneWidget);
+    expect(c.state.stats.tracedKana, isEmpty);
+    await tester.pump(const Duration(milliseconds: 900));
+
+    expect(find.text('2 / 2  「4」を なぞってね'), findsOneWidget);
+    expect(find.text('🍎🍎🍎🍎 よん'), findsOneWidget);
+    await drainTimers(tester);
+  });
+
   testWidgets('leaving the screen during the post-judge delay does not throw', (
     tester,
   ) async {

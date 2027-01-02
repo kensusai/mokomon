@@ -8,8 +8,23 @@ import 'dart:ui';
 /// 「なぞってかこう」1回でなぞる形の数
 const traceShapesPerSession = 3;
 
-/// 「なぞって ひらがな」1回でなぞる字の数
+/// 「なぞって ひらがな」「なぞって カタカナ」「なぞって すうじ」1回でなぞる字の数
 const traceKanaPerSession = 10;
+
+/// なぞるものの種類。あそぶ一覧では、種類ごとに別のゲームになる。
+enum TraceKind {
+  /// かたち(ほし・ハートなど)。「なぞってかこう」。
+  figure,
+
+  /// ひらがな(一筆で書ける字)。「なぞって ひらがな」。
+  hiragana,
+
+  /// カタカナ(1〜2画の字)。「なぞって カタカナ」。
+  katakana,
+
+  /// すうじ(0〜9)。「なぞって すうじ」。
+  digit,
+}
 
 /// 判定: ターゲット点から この距離以内に線が通れば「なぞれた」
 const traceHitDistance = 26.0;
@@ -17,59 +32,106 @@ const traceHitDistance = 26.0;
 /// なぞる形。足すときは [traceShapePath] の switch に線を書く
 /// (網羅的 switch なので、書き忘れるとコンパイルが通らない)。
 ///
-/// かたち(ほし・ハートなど)は閉じた輪郭、ひらがなは一筆で書ける字の
-/// 「書く線」(書きはじめから書きおわりまで)。かたちは「なぞってかこう」、
-/// ひらがなは「なぞって ひらがな」で出す(docs/game-design.md §5)。
+/// かたち(ほし・ハートなど)は閉じた輪郭、字(ひらがな・カタカナ・すうじ)は
+/// 「書く線」(書きはじめから書きおわりまで。2画の字は線が2本)。種類
+/// ([TraceKind])ごとに別のゲームで出す(docs/game-design.md §5)。
 enum TraceShape {
   star,
   heart,
   circle,
   moon,
   lightning,
-  shi(kana: 'し', word: 'しか', emoji: '🦌'),
-  tsu(kana: 'つ', word: 'つき', emoji: '🌙'),
-  ku(kana: 'く', word: 'くま', emoji: '🐻'),
-  he(kana: 'へ', word: 'へび', emoji: '🐍'),
-  no(kana: 'の', word: 'のみもの', emoji: '🥤'),
-  te(kana: 'て', word: 'て', emoji: '✋'),
-  ro(kana: 'ろ', word: 'ろけっと', emoji: '🚀'),
-  n(kana: 'ん', word: 'ぱん', emoji: '🍞'),
-  hi(kana: 'ひ', word: 'ひこうき', emoji: '✈️'),
-  so(kana: 'そ', word: 'そら', emoji: '☁️'),
-  ru(kana: 'る', word: 'かえる', emoji: '🐸');
+  shi(glyph: 'し', word: 'しか', emoji: '🦌'),
+  tsu(glyph: 'つ', word: 'つき', emoji: '🌙'),
+  ku(glyph: 'く', word: 'くま', emoji: '🐻'),
+  he(glyph: 'へ', word: 'へび', emoji: '🐍'),
+  no(glyph: 'の', word: 'のみもの', emoji: '🥤'),
+  te(glyph: 'て', word: 'て', emoji: '✋'),
+  ro(glyph: 'ろ', word: 'ろけっと', emoji: '🚀'),
+  n(glyph: 'ん', word: 'ぱん', emoji: '🍞'),
+  hi(glyph: 'ひ', word: 'ひこうき', emoji: '✈️'),
+  so(glyph: 'そ', word: 'そら', emoji: '☁️'),
+  ru(glyph: 'る', word: 'かえる', emoji: '🐸'),
+  // ---- カタカナ(1〜2画。まっすぐな線が多い字) ----
+  kNo(kind: TraceKind.katakana, glyph: 'ノ', word: 'ノート', emoji: '📓'),
+  kFu(kind: TraceKind.katakana, glyph: 'フ', word: 'フライパン', emoji: '🍳'),
+  kHe(kind: TraceKind.katakana, glyph: 'ヘ', word: 'ヘリコプター', emoji: '🚁'),
+  kRe(kind: TraceKind.katakana, glyph: 'レ', word: 'レモン', emoji: '🍋'),
+  kKu(kind: TraceKind.katakana, glyph: 'ク', word: 'クレヨン', emoji: '🖍️'),
+  kKo(kind: TraceKind.katakana, glyph: 'コ', word: 'コアラ', emoji: '🐨'),
+  kHa(kind: TraceKind.katakana, glyph: 'ハ', word: 'ハート', emoji: '💗'),
+  kTo(kind: TraceKind.katakana, glyph: 'ト', word: 'トマト', emoji: '🍅'),
+  kI(kind: TraceKind.katakana, glyph: 'イ', word: 'イルカ', emoji: '🐬'),
+  kMe(kind: TraceKind.katakana, glyph: 'メ', word: 'メロン', emoji: '🍈'),
+  kRi(kind: TraceKind.katakana, glyph: 'リ', word: 'リボン', emoji: '🎀'),
+  kRu(kind: TraceKind.katakana, glyph: 'ル', word: 'ボール', emoji: '⚽'),
+  // ---- すうじ(ことばは よみかた。絵文字は その数だけ ならべる) ----
+  d0(kind: TraceKind.digit, glyph: '0', word: 'れい', emoji: '🍎'),
+  d1(kind: TraceKind.digit, glyph: '1', word: 'いち', emoji: '🍎'),
+  d2(kind: TraceKind.digit, glyph: '2', word: 'に', emoji: '🍎'),
+  d3(kind: TraceKind.digit, glyph: '3', word: 'さん', emoji: '🍎'),
+  d4(kind: TraceKind.digit, glyph: '4', word: 'よん', emoji: '🍎'),
+  d5(kind: TraceKind.digit, glyph: '5', word: 'ご', emoji: '🍎'),
+  d6(kind: TraceKind.digit, glyph: '6', word: 'ろく', emoji: '🍎'),
+  d7(kind: TraceKind.digit, glyph: '7', word: 'なな', emoji: '🍎'),
+  d8(kind: TraceKind.digit, glyph: '8', word: 'はち', emoji: '🍎'),
+  d9(kind: TraceKind.digit, glyph: '9', word: 'きゅう', emoji: '🍎');
 
-  const TraceShape({this.kana, this.word, this.emoji});
+  const TraceShape({TraceKind? kind, this.glyph, this.word, this.emoji})
+    : kind = kind ?? (glyph == null ? TraceKind.figure : TraceKind.hiragana);
 
-  /// ひらがなの字。かたちは null。
-  final String? kana;
+  final TraceKind kind;
 
-  /// その字が入ることば(ひらがな)と絵文字。かたちは null。
+  /// なぞる字(ひらがな・カタカナ・すうじ)。かたちは null。
+  final String? glyph;
+
+  /// その字が入ることば(すうじは よみかた)と絵文字。かたちは null。
   final String? word;
   final String? emoji;
 
-  bool get isKana => kana != null;
+  /// 字(かたちでないもの)。書きはじめの丸と、ことばのヒントが付く。
+  bool get isGlyph => glyph != null;
 
-  /// かたち(ひらがなでないもの)。
-  static List<TraceShape> get figures => [
+  /// 字にそえる ひとこと。かたちは空。
+  /// 例: 🦌 しかの「し」 / 🍎🍎🍎 さん
+  String get hint {
+    final g = glyph;
+    if (g == null) return '';
+    if (kind != TraceKind.digit) return '$emoji $wordの「$g」';
+    final n = int.parse(g);
+    return n == 0 ? '$word(なにも ない)' : '${emoji! * n} $word';
+  }
+
+  /// [kind] の形ぜんぶ(定義した順)。
+  static List<TraceShape> ofKind(TraceKind kind) => [
     for (final s in values)
-      if (!s.isKana) s,
+      if (s.kind == kind) s,
   ];
 
-  /// ひらがな。
-  static List<TraceShape> get kanas => [
-    for (final s in values)
-      if (s.isKana) s,
-  ];
+  /// かたち。
+  static List<TraceShape> get figures => ofKind(TraceKind.figure);
+
+  /// ひらがな(バッジ「なぞり めいじん」が数える字)。
+  static List<TraceShape> get kanas => ofKind(TraceKind.hiragana);
 }
 
-/// 形の定義(300x300座標系)。ひらがなは書きはじめから書きおわりまでの一筆
-/// (閉じない線)で、線の向きが書き順になる。
+/// 形の定義(300x300座標系)。字は書きはじめから書きおわりまでの線
+/// (閉じない)で、線の向きと並びが書き順になる。2画の字は線が2本。
 Path traceShapePath(TraceShape shape) {
   final path = _shapePath(shape);
   // ひらがなの線は、フォントの字に重ねて合わせた座標(字が上に寄っている)。
   // キャンバスのまんなかに来るよう下げる。
-  return shape.isKana ? path.shift(const Offset(0, 25)) : path;
+  return shape.kind == TraceKind.hiragana
+      ? path.shift(const Offset(0, 25))
+      : path;
 }
+
+/// 1画ごとの書きはじめの点(書き順)。かたちは空。
+List<Offset> traceStrokeStarts(TraceShape shape) => [
+  if (shape.isGlyph)
+    for (final m in traceShapePath(shape).computeMetrics())
+      m.getTangentForOffset(0)!.position,
+];
 
 Path _shapePath(TraceShape shape) {
   switch (shape) {
@@ -192,6 +254,148 @@ Path _shapePath(TraceShape shape) {
         ..cubicTo(238, 200, 170, 218, 125, 212)
         ..cubicTo(85, 205, 85, 170, 125, 170)
         ..cubicTo(150, 170, 165, 185, 150, 197);
+    // ---- カタカナ(1画め → 2画め の順。閉じない) ----
+    case TraceShape.kNo:
+      return Path()
+        ..moveTo(205, 50)
+        ..cubicTo(195, 130, 150, 210, 85, 250);
+    case TraceShape.kFu:
+      return Path()
+        ..moveTo(75, 65)
+        ..lineTo(225, 65)
+        ..cubicTo(215, 150, 165, 220, 90, 255);
+    case TraceShape.kHe:
+      return Path()
+        ..moveTo(45, 175)
+        ..lineTo(120, 95)
+        ..lineTo(255, 205);
+    case TraceShape.kRe:
+      return Path()
+        ..moveTo(95, 45)
+        ..lineTo(95, 245)
+        ..cubicTo(150, 225, 200, 180, 235, 130);
+    case TraceShape.kKu:
+      return Path()
+        ..moveTo(130, 45)
+        ..cubicTo(120, 90, 95, 125, 65, 150)
+        ..moveTo(135, 85)
+        ..lineTo(225, 85)
+        ..cubicTo(215, 160, 170, 220, 95, 258);
+    case TraceShape.kKo:
+      return Path()
+        ..moveTo(75, 70)
+        ..lineTo(225, 70)
+        ..lineTo(225, 245)
+        ..moveTo(75, 230)
+        ..lineTo(225, 230);
+    case TraceShape.kHa:
+      return Path()
+        ..moveTo(125, 85)
+        ..cubicTo(115, 150, 95, 200, 55, 240)
+        ..moveTo(175, 85)
+        ..cubicTo(190, 150, 215, 200, 250, 240);
+    case TraceShape.kTo:
+      return Path()
+        ..moveTo(110, 40)
+        ..lineTo(110, 260)
+        ..moveTo(110, 120)
+        ..lineTo(215, 175);
+    case TraceShape.kI:
+      return Path()
+        ..moveTo(215, 45)
+        ..cubicTo(180, 100, 130, 140, 65, 170)
+        ..moveTo(155, 115)
+        ..lineTo(155, 260);
+    case TraceShape.kMe:
+      return Path()
+        ..moveTo(210, 55)
+        ..cubicTo(190, 140, 140, 210, 70, 250)
+        ..moveTo(95, 110)
+        ..cubicTo(140, 140, 185, 175, 215, 205);
+    case TraceShape.kRi:
+      return Path()
+        ..moveTo(100, 55)
+        ..lineTo(100, 170)
+        ..moveTo(200, 50)
+        ..lineTo(200, 150)
+        ..cubicTo(200, 200, 170, 235, 120, 260);
+    case TraceShape.kRu:
+      return Path()
+        ..moveTo(115, 70)
+        ..cubicTo(115, 150, 105, 210, 60, 250)
+        ..moveTo(170, 50)
+        ..lineTo(170, 245)
+        ..cubicTo(210, 230, 240, 200, 258, 165);
+    // ---- すうじ(学校でならう書き順。4・5・7 は2画) ----
+    case TraceShape.d0:
+      return Path()
+        ..moveTo(150, 45)
+        ..cubicTo(95, 45, 80, 110, 80, 150)
+        ..cubicTo(80, 190, 95, 255, 150, 255)
+        ..cubicTo(205, 255, 220, 190, 220, 150)
+        ..cubicTo(220, 110, 205, 45, 152, 45);
+    case TraceShape.d1:
+      return Path()
+        ..moveTo(150, 45)
+        ..lineTo(150, 255);
+    case TraceShape.d2:
+      return Path()
+        ..moveTo(90, 95)
+        ..cubicTo(95, 40, 205, 35, 210, 100)
+        ..cubicTo(212, 145, 130, 195, 85, 250)
+        ..lineTo(220, 250);
+    case TraceShape.d3:
+      return Path()
+        ..moveTo(90, 75)
+        ..cubicTo(120, 35, 205, 40, 205, 95)
+        ..cubicTo(205, 130, 165, 145, 135, 145)
+        ..cubicTo(175, 145, 215, 165, 215, 200)
+        ..cubicTo(215, 260, 115, 265, 85, 220);
+    case TraceShape.d4:
+      return Path()
+        ..moveTo(160, 45)
+        ..lineTo(70, 185)
+        ..lineTo(235, 185)
+        ..moveTo(190, 80)
+        ..lineTo(190, 255);
+    case TraceShape.d5:
+      return Path()
+        ..moveTo(102, 60)
+        ..lineTo(98, 135)
+        ..cubicTo(130, 110, 215, 115, 215, 180)
+        ..cubicTo(215, 250, 120, 270, 85, 220)
+        ..moveTo(124, 46)
+        ..lineTo(218, 46);
+    case TraceShape.d6:
+      return Path()
+        ..moveTo(195, 50)
+        ..cubicTo(130, 70, 85, 140, 85, 195)
+        ..cubicTo(85, 240, 120, 258, 150, 258)
+        ..cubicTo(190, 258, 215, 230, 215, 198)
+        ..cubicTo(215, 160, 185, 140, 150, 140)
+        ..cubicTo(120, 140, 95, 160, 87, 190);
+    case TraceShape.d7:
+      return Path()
+        ..moveTo(86, 58)
+        ..lineTo(86, 92)
+        ..moveTo(108, 50)
+        ..lineTo(215, 50)
+        ..cubicTo(180, 110, 155, 180, 150, 255);
+    case TraceShape.d8:
+      return Path()
+        ..moveTo(200, 85)
+        ..cubicTo(190, 40, 105, 40, 100, 90)
+        ..cubicTo(98, 135, 205, 150, 208, 205)
+        ..cubicTo(210, 265, 92, 265, 92, 205)
+        ..cubicTo(95, 150, 195, 135, 198, 88);
+    case TraceShape.d9:
+      return Path()
+        ..moveTo(205, 100)
+        ..cubicTo(205, 55, 165, 42, 148, 42)
+        ..cubicTo(115, 42, 90, 65, 90, 100)
+        ..cubicTo(90, 135, 115, 155, 148, 155)
+        ..cubicTo(180, 155, 205, 135, 205, 100)
+        ..cubicTo(208, 160, 200, 220, 170, 258);
   }
 }
 
@@ -243,11 +447,11 @@ double traceCoverage(List<Offset> targets, List<Offset> strokePoints) {
   return hits / targets.length;
 }
 
-/// カバー率 → 星(1〜3)とコイン。[kana] のときは字の数が多いので、
+/// カバー率 → 星(1〜3)とコイン。[glyph](字をなぞる回)は数が多いので、
 /// 1字あたりのコインを へらす(10字で最大20。ほかのゲームと そろえる)。
-(int stars, int coins) traceScore(double coverage, {bool kana = false}) {
-  if (coverage >= 0.85) return (3, kana ? 2 : 4);
-  if (coverage >= 0.55) return (2, kana ? 1 : 3);
+(int stars, int coins) traceScore(double coverage, {bool glyph = false}) {
+  if (coverage >= 0.85) return (3, glyph ? 2 : 4);
+  if (coverage >= 0.55) return (2, glyph ? 1 : 3);
   return (1, 1);
 }
 
@@ -258,20 +462,27 @@ double traceCoverage(List<Offset> targets, List<Offset> strokePoints) {
 /// docs/review-findings.md #109)。
 class TraceSession {
   /// [shapes] を渡すとその順でなぞる(テスト用)。省略時は [rng] で
-  /// かぶりなしに選ぶ: [kana] なら ひらがな [traceKanaPerSession] こ、
-  /// そうでなければ かたち [traceShapesPerSession] こ。
-  TraceSession({List<TraceShape>? shapes, this.kana = false, Random? rng})
-    : shapes = shapes ?? _draw(kana, rng ?? Random());
+  /// [kind] の形から かぶりなしに選ぶ: かたちは [traceShapesPerSession] こ、
+  /// 字は [traceKanaPerSession] こ。
+  TraceSession({
+    List<TraceShape>? shapes,
+    this.kind = TraceKind.figure,
+    Random? rng,
+  }) : shapes = shapes ?? _draw(kind, rng ?? Random());
 
-  static List<TraceShape> _draw(bool kana, Random rng) {
-    final pool = (kana ? TraceShape.kanas : TraceShape.figures)..shuffle(rng);
+  static List<TraceShape> _draw(TraceKind kind, Random rng) {
+    final pool = TraceShape.ofKind(kind)..shuffle(rng);
     return pool
-        .take(kana ? traceKanaPerSession : traceShapesPerSession)
+        .take(
+          kind == TraceKind.figure
+              ? traceShapesPerSession
+              : traceKanaPerSession,
+        )
         .toList();
   }
 
-  /// 「なぞって ひらがな」か(コインの数が変わる)。
-  final bool kana;
+  /// なぞるものの種類(字の回は コインの数が変わる)。
+  final TraceKind kind;
 
   final List<TraceShape> shapes;
 
@@ -295,7 +506,7 @@ class TraceSession {
   int judge(List<Offset> strokePoints) {
     final (stars, earned) = traceScore(
       traceCoverage(traceTargets(current), strokePoints),
-      kana: kana,
+      glyph: kind != TraceKind.figure,
     );
     starsEarned.add(stars);
     coins += earned;

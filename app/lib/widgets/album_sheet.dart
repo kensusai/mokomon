@@ -120,7 +120,7 @@ class _AlbumDialogState extends State<_AlbumDialog> {
             Row(
               children: [
                 Expanded(
-                  child: _TabButton(
+                  child: ModalTabButton(
                     key: const ValueKey('album-tab-patterns'),
                     label: '🎨 もよう',
                     selected: patterns,
@@ -129,7 +129,7 @@ class _AlbumDialogState extends State<_AlbumDialog> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _TabButton(
+                  child: ModalTabButton(
                     key: const ValueKey('album-tab-pictures'),
                     label: '🖍️ ぬりえ',
                     selected: !patterns,
@@ -277,41 +277,6 @@ class _AlbumDialogState extends State<_AlbumDialog> {
       onDelete: _deletePicture,
     );
   }
-}
-
-/// アルバムのタブ(もよう / ぬりえ)。
-class _TabButton extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _TabButton({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => ChoiceCard(
-    radius: 14,
-    elevation: selected ? 0 : 2,
-    color: selected ? accentGreen : Colors.white,
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: selected ? Colors.white : ink2Color,
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 /// アルバムの ぬりえ1マス。かざってある絵には ⭐ を付ける。

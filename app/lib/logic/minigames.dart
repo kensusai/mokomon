@@ -8,7 +8,7 @@ import '../data/species.dart';
 
 /// 正誤のあるゲーム([MistakeTracker] を使う全ゲーム: パズル/ちがうの
 /// どっち/じゅんばん/かぞえて/どっちがおおい/けいさん/いろタッチ/
-/// もじさがし/ペアもじ/ことばづくり)共通:
+/// もじさがし/ペアもじ/ことばづくり/べんきょう枠の6種)共通:
 /// これだけ間違えるとゲームオーバー(報酬なし)。コインを払えば続けられる。
 const minigameMaxMistakes = 3;
 
@@ -1235,4 +1235,430 @@ class RhythmGame {
     beat++;
     _consumed = false;
   }
+}
+
+// ---------- えと ことば(さいしょの もじ・しりとり で使う) ----------
+
+/// (えもじ, ことば)。ひらがなだけ・「ん」や のばす音で おわらない ことば。
+/// しりとりの つながりが切れにくいよう、同じ字で はじまる ことばを多めに置く。
+const pictureWords = [
+  ('🍎', 'りんご'),
+  ('🦍', 'ごりら'),
+  ('🎺', 'らっぱ'),
+  ('🐼', 'ぱんだ'),
+  ('🍡', 'だんご'),
+  ('🍉', 'すいか'),
+  ('🐢', 'かめ'),
+  ('👓', 'めがね'),
+  ('🐱', 'ねこ'),
+  ('🐨', 'こあら'),
+  ('🐫', 'らくだ'),
+  ('☂️', 'かさ'),
+  ('🐵', 'さる'),
+  ('🐶', 'いぬ'),
+  ('🐻', 'くま'),
+  ('🐙', 'たこ'),
+  ('🧊', 'こおり'),
+  ('🐿️', 'りす'),
+  ('🍣', 'すし'),
+  ('🦌', 'しか'),
+  ('🦀', 'かに'),
+  ('🐓', 'にわとり'),
+  ('🌙', 'つき'),
+  ('🦊', 'きつね'),
+  ('🐭', 'ねずみ'),
+  ('👂', 'みみ'),
+  ('🐮', 'うし'),
+  ('🦓', 'しまうま'),
+  ('🍓', 'いちご'),
+  ('🥚', 'たまご'),
+  ('🐜', 'あり'),
+  ('🐝', 'はち'),
+  ('🗺️', 'ちず'),
+  ('🐬', 'いるか'),
+  ('🐸', 'かえる'),
+  ('⏰', 'とけい'),
+  ('🪑', 'いす'),
+  ('🌰', 'くり'),
+  ('👟', 'くつ'),
+  ('🦐', 'えび'),
+  ('🍄', 'きのこ'),
+  ('🐰', 'うさぎ'),
+  ('🐟', 'さかな'),
+  ('🍆', 'なす'),
+  ('🍌', 'ばなな'),
+  ('🍑', 'もも'),
+  ('🐘', 'ぞう'),
+  ('🐴', 'うま'),
+  ('🎤', 'まいく'),
+  ('🚗', 'くるま'),
+  ('🚢', 'ふね'),
+  ('⭐', 'ほし'),
+  ('🌸', 'はな'),
+];
+
+// ---------- さいしょの もじ ----------
+
+const firstKanaRounds = 8;
+const firstKanaRewardPerRound = 2;
+
+/// 「さいしょの もじ」: 絵を見て、ことばの さいしょの字を4択で答える。
+/// ことばは さいしょの字だけ かくして出す(◯んご)ので、絵の読みちがいで
+/// 迷わない(docs/game-design.md §5)。3ミスでゲームオーバー(コインで続行可)。
+class FirstKanaGame with MistakeTracker, RoundGuessGame {
+  FirstKanaGame({Random? rng}) : _rng = rng ?? Random() {
+    _deck = [...pictureWords]..shuffle(_rng);
+    _newRound();
+  }
+
+  final Random _rng;
+  late final List<(String, String)> _deck;
+  late String emoji;
+  late String word;
+  late List<String> choices;
+
+  /// 正解の字(ことばの さいしょの字)。
+  String get answer => word[0];
+
+  /// さいしょの字を かくした ことば(例: ◯んご)。
+  String get masked => '◯${word.substring(1)}';
+
+  @override
+  int get rounds => firstKanaRounds;
+  @override
+  int get rewardPerRound => firstKanaRewardPerRound;
+
+  @override
+  void _newRound() {
+    final entry = _deck[round];
+    emoji = entry.$1;
+    word = entry.$2;
+    final opts = <String>[answer];
+    while (opts.length < 4) {
+      final other = pictureWords[_rng.nextInt(pictureWords.length)].$2[0];
+      if (!opts.contains(other)) opts.add(other);
+    }
+    choices = opts..shuffle(_rng);
+  }
+
+  /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす。
+  @override
+  bool guess(int choiceIndex) => _applyGuess(choices[choiceIndex] == answer);
+}
+
+// ---------- しりとり ----------
+
+const shiritoriRounds = 8;
+const shiritoriRewardPerRound = 2;
+
+/// 「しりとり」: ことばの さいごの字で はじまる絵を3択から選ぶ。
+/// えらんだ ことばが、つぎの おだいになる(つながる先が無くなったら、
+/// 新しい ことばから はじめる)。1プレイで同じ ことばは おだいにも答えにも
+/// 2回出さない(docs/game-design.md §5)。3ミスでゲームオーバー(コインで続行可)。
+class ShiritoriGame with MistakeTracker, RoundGuessGame {
+  ShiritoriGame({Random? rng}) : _rng = rng ?? Random() {
+    _newRound();
+  }
+
+  final Random _rng;
+  final _used = <String>{};
+  (String, String)? _chain;
+
+  /// おだい(えもじ, ことば)。
+  late (String, String) prompt;
+  late List<(String, String)> choices;
+  late int answerIndex;
+
+  /// おだいの さいごの字(つぎの ことばの さいしょの字)。
+  String get tail => prompt.$2[prompt.$2.length - 1];
+
+  @override
+  int get rounds => shiritoriRounds;
+  @override
+  int get rewardPerRound => shiritoriRewardPerRound;
+
+  /// [word] に つながる、まだ出していない ことば。
+  List<(String, String)> _successors(String word) => [
+    for (final w in pictureWords)
+      if (w.$2 != word &&
+          w.$2[0] == word[word.length - 1] &&
+          !_used.contains(w.$2))
+        w,
+  ];
+
+  @override
+  void _newRound() {
+    final chain = _chain;
+    if (chain != null && _successors(chain.$2).isNotEmpty) {
+      prompt = chain;
+    } else {
+      final starts = [
+        for (final w in pictureWords)
+          if (!_used.contains(w.$2) && _successors(w.$2).isNotEmpty) w,
+      ];
+      prompt = starts[_rng.nextInt(starts.length)];
+    }
+    _used.add(prompt.$2);
+    final next = _successors(prompt.$2);
+    final answer = next[_rng.nextInt(next.length)];
+    _used.add(answer.$2);
+    _chain = answer;
+    final opts = [answer];
+    while (opts.length < 3) {
+      final w = pictureWords[_rng.nextInt(pictureWords.length)];
+      if (w.$2[0] != tail && w.$2 != prompt.$2 && !opts.contains(w)) {
+        opts.add(w);
+      }
+    }
+    choices = opts..shuffle(_rng);
+    answerIndex = choices.indexOf(answer);
+  }
+
+  /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす。
+  @override
+  bool guess(int choiceIndex) => _applyGuess(choiceIndex == answerIndex);
+}
+
+// ---------- はんたいことば ----------
+
+const oppositeRounds = 8;
+const oppositeRewardPerRound = 2;
+
+/// はんたいの いみの ことばの組。どちらを おだいにしてもよい。
+const oppositePairs = [
+  ('おおきい', 'ちいさい'),
+  ('ながい', 'みじかい'),
+  ('あつい', 'さむい'),
+  ('たかい', 'ひくい'),
+  ('おもい', 'かるい'),
+  ('はやい', 'おそい'),
+  ('あかるい', 'くらい'),
+  ('つよい', 'よわい'),
+  ('ふとい', 'ほそい'),
+  ('あたらしい', 'ふるい'),
+  ('おおい', 'すくない'),
+  ('ちかい', 'とおい'),
+  ('ひろい', 'せまい'),
+  ('かたい', 'やわらかい'),
+  ('うえ', 'した'),
+  ('みぎ', 'ひだり'),
+  ('まえ', 'うしろ'),
+  ('あさ', 'よる'),
+  ('あける', 'しめる'),
+  ('たつ', 'すわる'),
+  ('のぼる', 'おりる'),
+  ('かつ', 'まける'),
+  ('なく', 'わらう'),
+  ('ふえる', 'へる'),
+];
+
+/// 「はんたいことば」: おだいの ことばと はんたいの いみの ことばを3択で答える。
+/// 1プレイで同じ組は出さない(docs/game-design.md §5)。
+/// 3ミスでゲームオーバー(コインで続行可)。
+class OppositeGame with MistakeTracker, RoundGuessGame {
+  OppositeGame({Random? rng}) : _rng = rng ?? Random() {
+    _deck = [...oppositePairs]..shuffle(_rng);
+    _newRound();
+  }
+
+  final Random _rng;
+  late final List<(String, String)> _deck;
+  late String prompt;
+  late String answer;
+  late List<String> choices;
+
+  @override
+  int get rounds => oppositeRounds;
+  @override
+  int get rewardPerRound => oppositeRewardPerRound;
+
+  @override
+  void _newRound() {
+    final pair = _deck[round];
+    final flip = _rng.nextBool();
+    prompt = flip ? pair.$2 : pair.$1;
+    answer = flip ? pair.$1 : pair.$2;
+    final opts = <String>[answer];
+    while (opts.length < 3) {
+      final other = oppositePairs[_rng.nextInt(oppositePairs.length)];
+      if (other == pair) continue;
+      final word = _rng.nextBool() ? other.$1 : other.$2;
+      if (!opts.contains(word)) opts.add(word);
+    }
+    choices = opts..shuffle(_rng);
+  }
+
+  /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす。
+  @override
+  bool guess(int choiceIndex) => _applyGuess(choices[choiceIndex] == answer);
+}
+
+// ---------- とけい なんじ? ----------
+
+const clockRounds = 6;
+const clockRewardPerRound = 3;
+
+/// とけいの時刻(ちょうど か はん)。
+typedef ClockTime = ({int hour, bool half});
+
+/// 時刻の よみかた(例: 3じ / 3じはん)。
+String clockLabel(ClockTime t) => '${t.hour}じ${t.half ? 'はん' : ''}';
+
+/// 「とけい なんじ?」: はりの ある とけいを見て、時刻を3択で答える。
+/// はじめの3問は「ちょうど」、あとの3問は「はん」が まざり、同じ時の
+/// 「ちょうど」と「はん」が選択肢に ならぶ(docs/game-design.md §5)。
+/// 3ミスでゲームオーバー(コインで続行可)。
+class ClockGame with MistakeTracker, RoundGuessGame {
+  ClockGame({Random? rng}) : _rng = rng ?? Random() {
+    _hours = [for (var h = 1; h <= 12; h++) h]..shuffle(_rng);
+    _newRound();
+  }
+
+  final Random _rng;
+  late final List<int> _hours;
+  late ClockTime time;
+  late List<ClockTime> choices;
+
+  @override
+  int get rounds => clockRounds;
+  @override
+  int get rewardPerRound => clockRewardPerRound;
+
+  int _otherHour(Set<int> taken) {
+    while (true) {
+      final h = 1 + _rng.nextInt(12);
+      if (!taken.contains(h)) return h;
+    }
+  }
+
+  @override
+  void _newRound() {
+    final hour = _hours[round];
+    final late = round >= 3;
+    time = (hour: hour, half: late && (round == 3 || _rng.nextBool()));
+    final next = hour % 12 + 1;
+    choices = [
+      time,
+      if (late)
+        // 同じ時の「ちょうど」と「はん」を くらべさせる
+        (hour: hour, half: !time.half)
+      else
+        (hour: next, half: false),
+      (hour: _otherHour({hour, next}), half: time.half),
+    ]..shuffle(_rng);
+  }
+
+  /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす。
+  @override
+  bool guess(int choiceIndex) => _applyGuess(choices[choiceIndex] == time);
+}
+
+// ---------- 10を つくろう ----------
+
+const makeTenRounds = 6;
+const makeTenRewardPerRound = 3;
+
+/// 「10を つくろう」: 「7と いくつで 10?」を3択で答える。
+/// はじめの3問は、10このマスに まるを ならべた ヒントが出る
+/// (docs/game-design.md §5)。3ミスでゲームオーバー(コインで続行可)。
+class MakeTenGame with MistakeTracker, RoundGuessGame {
+  MakeTenGame({Random? rng}) : _rng = rng ?? Random() {
+    _deck = [for (var n = 1; n <= 9; n++) n]..shuffle(_rng);
+    _newRound();
+  }
+
+  final Random _rng;
+  late final List<int> _deck;
+
+  /// いま ある数(1〜9)。
+  late int have;
+  late List<int> choices;
+
+  /// あと いくつで 10 か。
+  int get answer => 10 - have;
+
+  /// 10このマスの ヒントを出す(はじめの3問)。
+  bool get showFrame => round < 3;
+
+  @override
+  int get rounds => makeTenRounds;
+  @override
+  int get rewardPerRound => makeTenRewardPerRound;
+
+  @override
+  void _newRound() {
+    have = _deck[round];
+    // 選択肢は 1〜9 の つづいた3つ。正解の位置(小さい・まんなか・大きい)は毎回かわる
+    final base = (answer - _rng.nextInt(3)).clamp(1, 7);
+    choices = [base, base + 1, base + 2]..shuffle(_rng);
+  }
+
+  /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす。
+  @override
+  bool guess(int choiceIndex) => _applyGuess(choices[choiceIndex] == answer);
+}
+
+// ---------- おかいもの ----------
+
+const shopRounds = 6;
+const shopRewardPerRound = 3;
+const shopGoods = ['🍎', '🍌', '🍩', '🍬', '🍪', '🧃', '🍙', '🍭'];
+
+/// [total] えんを、10えん・5えん・1えんの いちばん少ない まいすうで。
+/// 大きいコインから ならぶ。
+List<int> shopCoinsFor(int total) => [
+  for (var i = 0; i < total ~/ 10; i++) 10,
+  if (total % 10 >= 5) 5,
+  for (var i = 0; i < total % 5; i++) 1,
+];
+
+/// 「おかいもの」: ねだんと ちょうど同じになる コインの くみあわせを3択で答える。
+/// 10えんだけ → 5えんが まざる → 1えんも まざる、と難化する
+/// (docs/game-design.md §5)。3ミスでゲームオーバー(コインで続行可)。
+class ShopGame with MistakeTracker, RoundGuessGame {
+  ShopGame({Random? rng}) : _rng = rng ?? Random() {
+    _newRound();
+  }
+
+  final Random _rng;
+  final _usedPrices = <int>{};
+  late String item;
+  late int price;
+
+  /// 選択肢: それぞれ コインの ならび(10・5・1)。
+  late List<List<int>> options;
+  late int answerIndex;
+
+  @override
+  int get rounds => shopRounds;
+  @override
+  int get rewardPerRound => shopRewardPerRound;
+
+  int _rollPrice(int level) => switch (level) {
+    0 => 10 * (2 + _rng.nextInt(4)), // 20〜50
+    1 => 10 * (1 + _rng.nextInt(4)) + 5, // 15〜45
+    _ => 10 * (1 + _rng.nextInt(3)) + 5 * _rng.nextInt(2) + 1 + _rng.nextInt(4),
+  };
+
+  @override
+  void _newRound() {
+    final level = round ~/ 2;
+    item = shopGoods[_rng.nextInt(shopGoods.length)];
+    do {
+      price = _rollPrice(level);
+    } while (!_usedPrices.add(price));
+    // まちがいの選択肢は、コイン1まい分だけ ちがう金額
+    final deltas = switch (level) {
+      0 => [-10, 10],
+      1 => [-10, -5, 5, 10],
+      _ => [-5, -1, 1, 5, 10],
+    }..shuffle(_rng);
+    final totals = [price, deltas[0] + price, deltas[1] + price]..shuffle(_rng);
+    options = [for (final t in totals) shopCoinsFor(t)];
+    answerIndex = totals.indexOf(price);
+  }
+
+  /// 正解なら true を返し次ラウンドへ。不正解はミスを1つ増やす。
+  @override
+  bool guess(int choiceIndex) => _applyGuess(choiceIndex == answerIndex);
 }

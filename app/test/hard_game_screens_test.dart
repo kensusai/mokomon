@@ -174,8 +174,8 @@ void main() {
     expect(c.state.coins, 10);
   });
 
-  testWidgets('game chooser lists all 20 games', (tester) async {
-    // 20種の3列グリッドが全部見えるよう縦長にする(モーダルのスクロール回避)
+  testWidgets('game chooser lists every game', (tester) async {
+    // 3列グリッドが全部見えるよう縦長にする(モーダルのスクロール回避)
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -194,24 +194,34 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    for (final title in [
-      'けいさんタッチ',
-      'さかさまタッチ',
-      'ぴったりストップ',
-      'いろタッチ',
-      'もじさがし',
-      'ペアもじ',
-      'ことばづくり',
-      'リズムタッチ',
-    ]) {
-      expect(find.text(title), findsOneWidget);
+    // 2つのタブに分かれ、どのゲームも どちらか一方に出る
+    final seen = <String>{};
+    for (final group in GameGroup.values) {
+      await tester.tap(find.byKey(ValueKey('games-tab-${group.name}')));
+      await tester.pump();
+      for (final g in gameRegistry) {
+        final here = find.text(g.title).evaluate().isNotEmpty;
+        expect(here, g.group == group, reason: '${g.title} / ${group.name}');
+        if (here) seen.add(g.key);
+      }
+      expect(find.text('おまかせ'), findsOneWidget);
     }
-    await tester.tap(find.text('ぴったりストップ'));
+    expect(seen, hasLength(gameRegistry.length));
+    // 1まいに 18マス(6行)まで: いちばん小さい端末でもスクロールしない
+    for (final group in GameGroup.values) {
+      expect(
+        gameRegistry.where((g) => g.group == group).length,
+        lessThanOrEqualTo(17),
+      );
+    }
+
+    // 「もじ・かず」のタブから えらべる
+    await tester.tap(find.text('けいさんタッチ'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(picked?.key, 'stop');
+    expect(picked?.key, 'math');
   });
 
-  testWidgets('omakase tile picks a random game from the registry', (
+  testWidgets('omakase tile picks a random game from the open tab', (
     tester,
   ) async {
     // docs/game-design.md §6: おまかせ🎲。ランダム選択は seeded rng で固定する
@@ -220,7 +230,11 @@ void main() {
     addTearDown(tester.view.reset);
     GameEntry? picked;
     final rng = Random(7);
-    final expected = gameRegistry[Random(7).nextInt(gameRegistry.length)];
+    final study = [
+      for (final g in gameRegistry)
+        if (g.group == GameGroup.study) g,
+    ];
+    final expected = study[Random(7).nextInt(study.length)];
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -235,6 +249,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pump(const Duration(milliseconds: 300));
 
+    await tester.tap(find.byKey(const ValueKey('games-tab-study')));
+    await tester.pump();
     expect(find.text('おまかせ'), findsOneWidget, reason: '🎲タイルがある');
     await tester.tap(find.text('おまかせ'));
     await tester.pump(const Duration(milliseconds: 300));

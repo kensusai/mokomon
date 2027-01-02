@@ -44,7 +44,7 @@ void main() {
           ..style = PaintingStyle.stroke
           ..color = const Color(0xFFDDDDDD),
       );
-      final kana = shape.kana;
+      final kana = shape.glyph;
       if (kana != null) {
         final glyph = TextPainter(
           text: TextSpan(
@@ -62,7 +62,11 @@ void main() {
         glyph.paint(
           canvas,
           // 線は字に合わせたあと 25 下げてあるので、字も同じだけ下げて重ねる
-          Offset((cell - glyph.width) / 2, (cell - glyph.height) / 2 + 25),
+          Offset(
+            (cell - glyph.width) / 2,
+            (cell - glyph.height) / 2 +
+                (shape.kind == TraceKind.hiragana ? 25 : 0),
+          ),
         );
         glyph.dispose();
       }
@@ -75,12 +79,13 @@ void main() {
           ..strokeJoin = StrokeJoin.round
           ..color = const Color(0xFFFF6EA6),
       );
-      final targets = traceTargets(shape);
-      if (shape.isKana) {
+      // 書きはじめ(2画めは うすい色)
+      final starts = traceStrokeStarts(shape);
+      for (var k = 0; k < starts.length; k++) {
         canvas.drawCircle(
-          targets.first,
+          starts[k],
           12,
-          Paint()..color = const Color(0xFF34C98E),
+          Paint()..color = Color(k == 0 ? 0xFF34C98E : 0xFF9BE3C4),
         );
       }
       canvas.restore();

@@ -71,7 +71,7 @@ class _MokomonAppState extends State<MokomonApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        fontFamily: 'MPLUSRounded1c',
+        fontFamily: appFontFamily,
         colorSchemeSeed: accentGreen,
       ),
       home: HomeScreen(controller: widget.controller),

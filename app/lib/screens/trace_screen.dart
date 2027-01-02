@@ -10,22 +10,22 @@ import '../widgets/minigame_scaffold.dart';
 import '../widgets/ui_kit.dart';
 import 'timer_bag.dart';
 
-/// なぞってかこう / なぞって ひらがな(docs/game-design.md §5)。点線を
-/// なぞって星をもらう。[kana] で ひらがなの回になる(同じ画面を使う)。
+/// なぞってかこう / なぞって ひらがな・カタカナ・すうじ(docs/game-design.md
+/// §5)。点線をなぞって星をもらう。[kind] で なぞるものが変わる(同じ画面を使う)。
 class TraceScreen extends StatefulWidget {
   final GameController controller;
 
   /// テストで形の順番を固定するフック。
   final List<TraceShape>? shapes;
 
-  /// 「なぞって ひらがな」として開く(字を10こ なぞる)。
-  final bool kana;
+  /// なぞるもの。かたち以外は、字を10こ なぞる。
+  final TraceKind kind;
 
   const TraceScreen({
     super.key,
     required this.controller,
     this.shapes,
-    this.kana = false,
+    this.kind = TraceKind.figure,
   });
 
   @override
@@ -34,7 +34,9 @@ class TraceScreen extends StatefulWidget {
 
 class _TraceScreenState extends State<TraceScreen>
     with TimerBagMixin<TraceScreen> {
-  late final _session = TraceSession(shapes: widget.shapes, kana: widget.kana);
+  late final _session = TraceSession(shapes: widget.shapes, kind: widget.kind);
+
+  bool get _glyphGame => widget.kind != TraceKind.figure;
 
   /// なぞった線(1画ごとの点列)。指を置くたびに新しい画を始める。
   final _strokes = <List<Offset>>[];
@@ -48,9 +50,9 @@ class _TraceScreenState extends State<TraceScreen>
     widget.controller.sfx.play(
       stars >= 3 ? Sfx.happy : (stars == 2 ? Sfx.pop : Sfx.tap),
     );
-    final kana = _shape.kana;
-    if (kana != null && stars >= 2) {
-      widget.controller.recordKanaTraced(kana); // バッジの記録(§17)
+    final glyph = _shape.glyph;
+    if (glyph != null && _shape.kind == TraceKind.hiragana && stars >= 2) {
+      widget.controller.recordKanaTraced(glyph); // バッジの記録(§17)
     }
     setState(() => _lastStars = stars);
     later(const Duration(milliseconds: 900), () {
@@ -68,7 +70,12 @@ class _TraceScreenState extends State<TraceScreen>
   @override
   Widget build(BuildContext context) {
     return MinigameScaffold(
-      title: widget.kana ? '✍️ なぞって ひらがな' : '✏️ なぞって かこう!',
+      title: switch (widget.kind) {
+        TraceKind.figure => '✏️ なぞって かこう!',
+        TraceKind.hiragana => '✍️ なぞって ひらがな',
+        TraceKind.katakana => '🖋️ なぞって カタカナ',
+        TraceKind.digit => '🔟 なぞって すうじ',
+      },
       topColor: const Color(0xFFE8E4FF),
       bottomColor: const Color(0xFFFFF3E0),
       overlays: [
@@ -76,7 +83,7 @@ class _TraceScreenState extends State<TraceScreen>
           GameEndOverlay(
             emoji: '🏆',
             // 字が多い回は星が30こ近くになるので、数で出す
-            result: widget.kana
+            result: _glyphGame
                 ? '⭐ × ${_session.totalStars}\n+${_session.coins} コイン!'
                 : '${'⭐' * _session.totalStars}\n+${_session.coins} コイン!',
           ),
@@ -85,26 +92,28 @@ class _TraceScreenState extends State<TraceScreen>
         const SizedBox(height: 6),
         Text(
           '${min(_session.index, _session.shapes.length - 1) + 1} / ${_session.shapes.length}  '
-          '${_shape.isKana ? '「${_shape.kana}」を' : 'てんせんを'} なぞってね',
+          '${_shape.isGlyph ? '「${_shape.glyph}」を' : 'てんせんを'} なぞってね',
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: ink2Color,
           ),
         ),
-        // ひらがなは、その字が入ることばを そえる(みどりの丸から書きはじめる)。
+        // 字は、その字が入ることば(すうじは数と よみかた)を そえる。
         // かたちのときも同じ高さを空けて、キャンバスの位置が動かないようにする。
         SizedBox(
           height: 30,
           child: Center(
-            child: Text(
-              _shape.isKana
-                  ? '${_shape.emoji} ${_shape.word}の「${_shape.kana}」'
-                  : '',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: inkColor,
+            // すうじは絵文字が9こ並ぶので、せまい端末では縮める
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _shape.hint,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: inkColor,
+                ),
               ),
             ),
           ),
@@ -190,10 +199,40 @@ class _TracePainter extends CustomPainter {
     for (final p in targets) {
       canvas.drawCircle(p, 4, dot);
     }
-    // ひらがなは書きはじめを みどりの丸で示す(線の向き=書き順)
-    if (shape.isKana) {
-      canvas.drawCircle(targets.first, 11, Paint()..color = Colors.white);
-      canvas.drawCircle(targets.first, 8, Paint()..color = accentGreen);
+    // 字は書きはじめを みどりの丸で示す(線の向き=書き順)。2画の字は
+    // 丸を大きくして、書く順の番号を入れる。
+    final starts = traceStrokeStarts(shape);
+    for (var i = 0; i < starts.length; i++) {
+      final numbered = starts.length > 1;
+      canvas.drawCircle(
+        starts[i],
+        numbered ? 15 : 11,
+        Paint()..color = Colors.white,
+      );
+      canvas.drawCircle(
+        starts[i],
+        numbered ? 12 : 8,
+        Paint()..color = accentGreen,
+      );
+      if (!numbered) continue;
+      final label = TextPainter(
+        text: TextSpan(
+          text: '${i + 1}',
+          style: const TextStyle(
+            fontFamily: appFontFamily,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            height: 1,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      label.paint(
+        canvas,
+        starts[i] - Offset(label.width / 2, label.height / 2),
+      );
+      label.dispose();
     }
 
     // なぞった線
